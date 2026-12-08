@@ -547,7 +547,7 @@ async function roomBed() { await think(G.f.remembered ? 'Not yet. I have somewhe
 async function lugaw(talk) {
   const sc = street(true);
   sc.npcs.push(npc('josh', 232, 128, 'left', { req: 1, talk }), npc('manang', 292, 112, 'left', { talk: manangTalk }));
-  G.fade = 0; G.hud = false; G.streetSat = 1; playMusic('night'); G.musDrop = 0; G.blur = {};
+  G.fade = 0; G.hud = false; G.streetSat = 1; playMusic('night'); G.musDrop = 0; G.blur = {}; G.hoodDown = true;
   G.cut = true; G.wipe = 1; await fadeIn(1.2);
   await think(G.path === 'bad' ? "2:00 AM. He's already there. Of course he is." : '2:00 AM. Lugaw time.'); G.cut = false;
   await allDone();
@@ -720,7 +720,7 @@ document.querySelectorAll('[data-k]').forEach(b => {
   b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
 });
 cv.addEventListener('pointerdown', () => { cv.focus(); audioInit(); });
-G.f = {}; G.friends = []; G.blur = {};
+G.f = {}; G.friends = []; G.blur = {}; G.hoodDown = false;
 G.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; loadSettings();
 requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
 run(async () => { await apiInit(); await main(); });

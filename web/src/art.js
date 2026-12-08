@@ -2,8 +2,10 @@
 //  ART: people built from rectangles, the effect library, backdrops, lighting
 // ============================================================
 const PEOPLE = {
-  nico: { name: 'Nico', skin: C('#e0a878'), hair: C('#2e2030'), hs: 'short', shirt: C('#3f74c4'), pants: C('#2f3448'), voice: 1, tag: C('#9cc0ff'),
-    detail: (P, R) => { P(7, 14, C('#f2f2f8')); P(8, 14, C('#f2f2f8')); P(7, 15, C('#f2f2f8')); R(6, 17, 4, 1, C('#2f5a9c')); } },
+  // Nico wears a rain-charm hood (a teru teru bozu, the cloth doll hung up to ask for good weather) with a smile drawn on it.
+  // It is the face he shows everyone. nicob is the same kid with the hood down.
+  nico: { name: 'Nico', skin: C('#e0a878'), hair: C('#2e2030'), hs: 'charm', cloth: C('#f6f1e6'), cord: C('#e8503a'), faceCol: C('#f6f1e6'), shirt: C('#3f74c4'), pants: C('#2f3448'), voice: 1, tag: C('#9cc0ff') },
+  nicob: { name: 'Nico', skin: C('#e0a878'), hair: C('#2e2030'), hs: 'short', cape: 1, cloth: C('#f6f1e6'), cord: C('#e8503a'), shirt: C('#3f74c4'), pants: C('#2f3448'), voice: 1, tag: C('#9cc0ff') },
   josh: { name: 'Josh', skin: C('#c98a58'), hair: C('#1d1722'), hs: 'spiky', shirt: C('#eb9a2e'), pants: C('#3a3f52'), voice: 0.8, tag: C('#ffc46b'), mouth: 'smile',
     detail: (P, R) => { R(4, 16, 8, 1, C('#fbe2a0')); P(7, 14, C('#fbe2a0')); P(8, 14, C('#fbe2a0')); } },
   bea: { name: 'Bea', skin: C('#f4c8a0'), hair: C('#4a2a30'), hs: 'long', shirt: C('#ec7aa0'), pants: C('#5a4a7a'), voice: 1.45, blush: 1, tag: C('#ffa3c0'), mouth: 'open', skirt: 1, bow: C('#ffd36b'),
@@ -42,7 +44,8 @@ function scrOf(pid) { return Math.max(0, (blurOf(pid) - 0.3) * 1.4); }
 const SW = 16, SH = 24, HY = 3, HW = SW * S, HH = SH * S;
 const EYE = C('#1d1424'), BLUSH = C('#f08a8a');
 const SPR = {};
-function sprite(pid, dir, ph) { const k = pid + dir + ph; return SPR[k] || (SPR[k] = buildSprite(PEOPLE[pid], dir, ph)); }
+function lookOf(pid) { return pid === 'nico' && G.hoodDown ? 'nicob' : pid; }
+function sprite(pid, dir, ph) { pid = lookOf(pid); const k = pid + dir + ph; return SPR[k] || (SPR[k] = buildSprite(PEOPLE[pid], dir, ph)); }
 // callers pass a walk frame in [0, 4), possibly fractional
 function phaseOf(fr) { return Math.floor((((fr || 0) % 4) + 4) % 4 * 2 + 1e-6) % 8; }
 function buildSprite(o, dir, ph) {
@@ -92,6 +95,7 @@ function buildChibi(o, dir, fr) {
     if (o.mouth === 'stache') R(12, HY + 8, 3, 1, C('#6a6a70'), 1); else if (o.mouth === 'grin') R(12, HY + 8, 2, 1, WHITE, 1); else P(13, HY + 9, mc, 1);
   }
   hairOn(o, P, R, dir);
+  if (o.hs === 'charm' || o.cape) charmOn(o, P, R, dir);
   if (o.band) { R(1, HY + 3, 14, 1, o.band); if (dir === 'up') { R(7, HY + 4, 2, 3, o.band); } else if (side) R(0, HY + 4, 2, 2, o.band); }
   const out = new Uint32Array(g);
   for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
@@ -100,7 +104,24 @@ function buildChibi(o, dir, fr) {
   }
   return { g: out, t: tg };
 }
+// the rain-charm: a round cloth hood with a drawn-on face, tied at the neck with a cord, a short cape, and the loop it would hang from
+function charmOn(o, P, R, dir) {
+  const side = dir === 'right', up = dir === 'up', cl = o.cloth, cl2 = shade(cl, 0.84), cl3 = shade(cl, 0.7), ink = C('#2a2030'), bx = side ? 5 : 4, bw = side ? 6 : 8;
+  // cape over the shoulders with a zigzag hem, then the cord and its knot
+  R(bx - 1, 15, bw + 2, 2, cl); R(bx - 1, 16, bw + 2, 1, cl2); for (let x = bx - 1; x < bx + bw + 1; x += 2) P(x, 17, cl2);
+  R(bx, 14, bw, 1, o.cord); if (!up) { const kx = side ? 9 : 7; P(kx, 15, o.cord); P(kx + 1, 15, o.cord); P(kx, 16, o.cord); P(kx, 14, C('#f2c94b')); }
+  if (o.hs !== 'charm') { R(bx - 1, 13, 2, 1, cl2); R(bx + bw - 1, 13, 2, 1, cl2); if (up) R(bx, 12, bw, 2, cl2); return; }   // hood down: it bunches at the neck
+  R(4, HY - 1, 8, 1, cl); R(2, HY, 12, 1, cl); R(1, HY + 1, 14, 1, cl); R(0, HY + 2, 16, 7, cl); R(1, HY + 9, 14, 1, cl2); R(2, HY + 10, 12, 1, cl3);
+  R(15, HY + 3, 1, 5, cl2); R(5, HY, 3, 1, WHITE); P(4, HY + 1, WHITE);
+  P(7, HY - 2, o.cord); P(7, HY - 3, o.cord); P(8, HY - 3, o.cord); P(9, HY - 3, o.cord); P(9, HY - 2, o.cord);
+  if (up) { R(8, HY + 1, 1, 8, cl2); P(7, HY + 9, cl3); P(9, HY + 9, cl3); return; }
+  if (side) { R(11, HY + 4, 1, 3, ink, 1); P(13, HY + 8, ink, 1); P(12, HY + 9, ink, 1); P(11, HY + 9, ink, 1); P(9, HY + 7, BLUSH, 1); P(8, HY + 7, BLUSH, 1); return; }
+  R(4, HY + 4, 2, 3, ink, 1); R(10, HY + 4, 2, 3, ink, 1); P(4, HY + 4, WHITE, 1); P(10, HY + 4, WHITE, 1);
+  P(6, HY + 8, ink, 1); R(7, HY + 9, 2, 1, ink, 1); P(9, HY + 8, ink, 1);
+  R(2, HY + 7, 2, 1, BLUSH, 1); R(12, HY + 7, 2, 1, BLUSH, 1);
+}
 function hairOn(o, P, R, dir) {
+  if (o.hs === 'charm') return;
   const st = o.hs, side = dir === 'right', up = dir === 'up', h = o.hair, h2 = shade(h, 0.72), h3 = mix(h, WHITE, 0.22);
   const dome = (c, top) => { if (top) R(4, HY - 1, 8, 1, c); R(3, HY, 10, 1, c); R(2, HY + 1, 12, 1, c); R(1, HY + 2, 14, 2, c); };
   if (st === 'cap') {
@@ -153,8 +174,9 @@ function boxBlur(a, w, h, r) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let k = -r; k <= r; k++) { const yy = y + k; if (yy >= 0 && yy < h) v += t[yy * w + x]; } a[y * w + x] = v / n; }
 }
 function softSprite(pid, dir, ph, lv) {
+  pid = lookOf(pid);
   const key = pid + dir + ph + '~' + lv; let e = SOFT.get(key); if (e) return e;
-  const s = sprite(pid, dir, ph), pad = 10, w = HW + pad * 2, h = HH + pad * 2, skin = PEOPLE[pid].skin, sat = 1 - lv / 8 * 0.6;
+  const s = sprite(pid, dir, ph), pad = 10, w = HW + pad * 2, h = HH + pad * 2, skin = PEOPLE[pid].faceCol || PEOPLE[pid].skin, sat = 1 - lv / 8 * 0.6;
   const ch = [0, 1, 2, 3].map(() => new Float32Array(w * h));
   for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) {
     let c = s.g[j * HW + i]; if (!c) continue;

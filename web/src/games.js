@@ -206,7 +206,7 @@ function Remember() {
         if (f.warm) {
           M.got++; M.waves.push({ x: f.x, y: f.y, t: 0 }); SFX.note(60 + [0, 2, 4, 7, 9, 12][Math.min(5, M.got - 1)]);
           FX.sparkle(f.x, f.y, [C('#ffd36b'), C('#ffe7b0'), WHITE], 14); FX.float(f.x, f.y - 6, 'mine', C('#ffe7b0'), { life: 0.9 });
-          if (M.got >= M.need) { M.fin = true; M.finT = M.t; M.waves.push({ x: 160, y: 50, t: 0, big: 1 }); SFX.chime(); }
+          if (M.got >= M.need) { M.fin = true; M.finT = M.t; G.hoodDown = true; FX.sparkle(M.x, M.y - 14, [C('#f6f1e6'), C('#ffd36b')], 14); M.waves.push({ x: 160, y: 50, t: 0, big: 1 }); SFX.chime(); }
         } else { G.glitch = 0.45; SFX.whisper(); FX.float(f.x, f.y - 6, 'not mine', C('#9a9aa4'), { life: 0.9 }); }
       }
       if (f.y > H + 4) f.dead = 1;
