@@ -1,0 +1,130 @@
+{
+  "machine": "CPython 3.13.18 on x86_64",
+  "quick": false,
+  "solver_vs_oracle": {
+    "cases": 3000,
+    "agree": 3000,
+    "feasible_share": 0.585
+  },
+  "scaling": [
+    {
+      "n": 4,
+      "median_ms": 0.085,
+      "p95_ms": 0.121,
+      "median_nodes": 6.0,
+      "brute_median_ms": 0.0
+    },
+    {
+      "n": 6,
+      "median_ms": 0.234,
+      "p95_ms": 0.545,
+      "median_nodes": 10.0,
+      "brute_median_ms": 0.1
+    },
+    {
+      "n": 8,
+      "median_ms": 0.472,
+      "p95_ms": 0.787,
+      "median_nodes": 14.0,
+      "brute_median_ms": 12.7
+    },
+    {
+      "n": 10,
+      "median_ms": 0.932,
+      "p95_ms": 1.281,
+      "median_nodes": 19.0,
+      "brute_median_ms": null
+    },
+    {
+      "n": 12,
+      "median_ms": 1.374,
+      "p95_ms": 1.938,
+      "median_nodes": 22.0,
+      "brute_median_ms": null
+    },
+    {
+      "n": 14,
+      "median_ms": 2.029,
+      "p95_ms": 2.966,
+      "median_nodes": 27.0,
+      "brute_median_ms": null
+    },
+    {
+      "n": 16,
+      "median_ms": 2.981,
+      "p95_ms": 4.184,
+      "median_nodes": 32.0,
+      "brute_median_ms": null
+    }
+  ],
+  "stn": [
+    {
+      "points": 21,
+      "edges": 62,
+      "incremental_ms": 0.47,
+      "recompute_ms": 10.3,
+      "speedup": 22.2
+    },
+    {
+      "points": 41,
+      "edges": 122,
+      "incremental_ms": 2.85,
+      "recompute_ms": 113.7,
+      "speedup": 39.9
+    },
+    {
+      "points": 81,
+      "edges": 242,
+      "incremental_ms": 28.91,
+      "recompute_ms": 1657.0,
+      "speedup": 57.3
+    }
+  ],
+  "week": {
+    "activities": 22,
+    "split_median_ms": 1.55,
+    "single_component_ms": 12.2
+  },
+  "gossip": {
+    "exact_reach_small": 0.496,
+    "convergence": [
+      {
+        "samples": 250,
+        "mean_abs_error": 0.026
+      },
+      {
+        "samples": 1000,
+        "mean_abs_error": 0.0109
+      },
+      {
+        "samples": 4000,
+        "mean_abs_error": 0.0075
+      },
+      {
+        "samples": 16000,
+        "mean_abs_error": 0.0034
+      }
+    ],
+    "story_2000_ms": 19.6,
+    "josh_by_2am": 0.6475
+  },
+  "lines": {
+    "cases": 32,
+    "bad_lines": 14,
+    "caught": 12,
+    "missed": 2,
+    "good_lines": 18,
+    "false_alarms": 1,
+    "precision": 0.923,
+    "recall": 0.857
+  },
+  "api": {
+    "runs": 120,
+    "requests": 960,
+    "workers": 8,
+    "throughput_rps": 275.7,
+    "p50_ms": 15.9,
+    "p95_ms": 70.8,
+    "p99_ms": 192.3
+  }
+}

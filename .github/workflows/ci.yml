@@ -1,0 +1,66 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ matrix.python }}" }
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests && ruff format --check src tests
+      - run: mypy
+      - run: python -m sige lint-content
+      - run: pytest -q
+
+  bench-gate:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -e .
+      - run: python bench/run.py --quick --gate
+      - uses: actions/upload-artifact@v4
+        with: { name: results, path: "results/results.json" }
+
+  e2e:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -e . playwright pillow && python -m playwright install --with-deps chromium
+      - run: python web/build.py
+      - name: play both routes against a live server
+        run: |
+          python -m sige serve --port 8000 --db /tmp/e2e.db &
+          sleep 3
+          python tests/e2e/play.py yes 6 http://127.0.0.1:8000/
+          python tests/e2e/play.py no 6 http://127.0.0.1:8000/
+      - name: play the standalone page (Pyodide stood in by the bridge)
+        run: |
+          python tests/e2e/standalone_server.py 8100 &
+          sleep 1
+          python tests/e2e/play.py yes 6 http://127.0.0.1:8100/standalone.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: playthrough-screens, path: /tmp/shots }
+
+  docker:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t ten-friends .
+      - run: |
+          docker run -d -p 8000:8000 --name tfbf ten-friends
+          for i in $(seq 1 20); do curl -fs localhost:8000/healthz && exit 0; sleep 1; done; docker logs sige; exit 1

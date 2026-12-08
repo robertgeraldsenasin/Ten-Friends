@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="sige-api" content="">
+<title>Ten Friends by Friday</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 8 8%22%3E%3Crect width=%228%22 height=%228%22 fill=%22%23120f1c%22/%3E%3Crect x=%222%22 y=%222%22 width=%224%22 height=%224%22 fill=%22%23ffd36b%22/%3E%3C/svg%3E">
+<style>
+/* VOICE: tender and a little funny, a festival week in a small town north of Tokyo, told from inside one kid's head
+   IDEA: a handheld cartridge, one pixel screen sitting in a quiet dark housing
+   PICTURE: the game canvas itself; every pixel is drawn by code, no image files
+   COLOUR and TYPE: night-violet housing, lamp-gold accent; the hand-made pixel font lives inside the canvas
+   LAYOUT: canvas centred at the largest whole-number scale; a touch pad appears under it on phones */
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#0c0a14;color:#cfc8e6;font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;background:#000;outline:none;box-shadow:0 0 0 3px #1d1830,0 0 0 4px #3a3456,0 20px 60px rgba(0,0,0,.6)}
+#hint{opacity:.6;font-size:12px;text-align:center;padding:0 12px;max-width:640px}
+#pad{display:none;width:min(100%,520px);justify-content:space-between;align-items:center;padding:0 18px;box-sizing:border-box;touch-action:none}
+.dp{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:3px}
+.b{background:#1d1830;border:2px solid #3a3456;color:#f2e9d8;border-radius:10px;font:700 18px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;touch-action:none}
+.b.on{background:#3a3456}
+.a{width:78px;height:78px;border-radius:50%;background:#3a2610;border-color:#ffd36b;color:#ffd36b;font-size:22px}
+@media (pointer:coarse){#pad{display:flex}#hint{display:none}}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="screen" width="320" height="180" tabindex="0" aria-label="Ten Friends by Friday, a short pixel game"></canvas>
+<div id="hint">arrows or WASD to walk · SPACE to talk and confirm · when it's hard to say, hold SPACE · M mutes · R reduces motion · X opens the X-ray · click the screen first if keys don't respond</div>
+<div id="pad"><div class="dp"><span></span><div class="b" data-k="up">▲</div><span></span><div class="b" data-k="left">◀</div><span></span><div class="b" data-k="right">▶</div><span></span><div class="b" data-k="down">▼</div><span></span></div><div style="display:flex;gap:10px;align-items:center"><div class="b" data-k="xray" style="width:46px;height:46px">X</div><div class="b a" data-k="a">A</div></div></div>
+</div>
+<script>
+/*JS*/
+</script>
+</body>
+</html>

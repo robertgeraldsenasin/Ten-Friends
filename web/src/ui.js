@@ -1,0 +1,350 @@
+// ============================================================
+//  UI + SCENES: script waiters, dialogue, choices, HUD, phone, transitions, render
+// ============================================================
+const WAITERS = [];
+function until(cond) { return new Promise(res => WAITERS.push({ cond, res })); }
+function wait(s) { const t = G.time + s; return until(() => G.time >= t); }
+function tween(set, a, b, d) { const t0 = G.time; set(a); return until(() => { const k = Math.min(1, (G.time - t0) / d); set(a + (b - a) * k); return k >= 1; }); }
+function checkWaiters() {
+  for (let i = WAITERS.length - 1; i >= 0; i--) {
+    const w = WAITERS[i]; let ok = false;
+    try { ok = w.cond(); } catch (e) { console.error(e); ok = true; }
+    if (ok) { WAITERS.splice(i, 1); w.res(); }
+  }
+}
+function run(fn) { return Promise.resolve().then(fn).catch(e => { console.error(e); G.err = String((e && e.stack) || e); }); }
+async function fadeOut(d) { await tween(v => G.wipe = v, G.wipe || 0, 1, d || 0.6); }
+async function fadeIn(d) { await tween(v => G.wipe = v, G.wipe === undefined ? 1 : G.wipe, 0, d || 0.6); }
+function canMove() { return !G.xray && !G.lock && !G.dialog && !G.choice && !G.narr && !G.card && !G.overlay && !G.phone && !G.cut && (G.wipe || 0) < 0.5; }
+
+function setScene(s) {
+  if (G.scene && G.scene.exit) G.scene.exit();
+  FXL.length = 0; WX.rain = 0; WX.leaves = 0; WX.puddles = [];
+  G.scene = s; if (s.enter) s.enter();
+  return s;
+}
+const SC = { black: () => ({ kind: 'black', draw() { FB.fill(BLACK); } }) };
+
+// ---------- walkable map scene ----------
+class MapScene {
+  constructor(c) {
+    Object.assign(this, c);
+    this.npcs = c.npcs || []; this.props = c.props || []; this.obs = c.obs || []; this.bounds = c.bounds || [4, 52, 316, 174];
+    const s = c.start || { x: 160, y: 120, dir: 'down' };
+    this.p = { x: s.x, y: s.y, dir: s.dir || 'down', fr: 0, at: 0, dustT: 0 }; this.speed = c.speed || 54;
+  }
+  enter() { FB.fill(BLACK); clip(); this.bg(); this.bgBuf = new Uint32Array(FB); if (this.light) this.L = this.light(); if (this.init) this.init(); }
+  relight() { if (this.light) this.L = this.light(); }
+  blocked(x, y) {
+    const b = this.bounds; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) return true;
+    for (const r of this.obs) if (x + 4 > r[0] && x - 4 < r[0] + r[2] && y > r[1] && y - 3 < r[1] + r[3]) return true;
+    for (const n of this.npcs) if (!n.hidden && !n.thing && Math.abs(n.x - x) < 8 && Math.abs(n.y - y) < 5) return true;
+    return false;
+  }
+  update(dt) {
+    const p = this.p, free = canMove() && !p.hidden; let mx = 0, my = 0;
+    if (free) { if (KEYS.left) mx--; if (KEYS.right) mx++; if (KEYS.up) my--; if (KEYS.down) my++; }
+    if (p.auto) { const dx = p.auto.x - p.x, dy = p.auto.y - p.y, d = Math.hypot(dx, dy); if (d < 1.5) { p.x = p.auto.x; p.y = p.auto.y; p.auto = null; } else { mx = dx / d; my = dy / d; } }
+    if (mx || my) {
+      const l = Math.hypot(mx, my), sp = this.speed * dt, nx = p.x + mx / l * sp, ny = p.y + my / l * sp;
+      if (p.auto) { p.x = nx; p.y = ny; } else { if (!this.blocked(nx, p.y)) p.x = nx; if (!this.blocked(p.x, ny)) p.y = ny; }
+      p.dir = Math.abs(mx) > Math.abs(my) ? (mx < 0 ? 'left' : 'right') : (my < 0 ? 'up' : 'down');
+      p.at += dt; p.fr = Math.floor(p.at * 8) % 4; p.dustT -= dt;
+      if (p.dustT <= 0) { p.dustT = 0.3; if (this.dust !== false) FX.dust(p.x, p.y); SFX.step(); }
+    } else { p.at = 0; p.fr = 0; }
+    this.near = null;
+    if (free) { let best = 22; for (const n of this.npcs) { if (n.hidden || !n.talk) continue; const d = Math.hypot(n.x - p.x, (n.y - p.y) * 1.25); if (d < best) { best = d; this.near = n; } } }
+    if (free && this.near && hit('a')) {
+      const n = this.near;
+      run(async () => {
+        G.lock = true; if (!n.thing) faceTo(n, p); faceTo(p, n);
+        await n.talk(n); n.done = true; if (n.grp) for (const m of this.npcs) if (m.grp === n.grp) m.done = true;
+        G.lock = false;
+      });
+    }
+    if (this.tick) this.tick(dt);
+  }
+  draw() {
+    FB.set(this.bgBuf); if (this.under) this.under();
+    const L = [];
+    for (const pr of this.props) L.push([pr.y, pr.draw]);
+    for (const n of this.npcs) if (!n.hidden && !n.thing) L.push([n.y, () => {
+      drawShadow(n.x, n.y); drawPerson(n.pid, n.x, n.y - (n.hop || 0), n.dir, n.fr || 0, { blur: blurOf(n.pid), seed: n.seed || 0, keep: n.pid === 'ben' || n.pid === 'manang' });
+      if (this.umbrella && this.umbrella(n)) drawUmbrella(n.x, n.y - (n.hop || 0), n.seed || 0);
+    }]);
+    if (!this.p.hidden) L.push([this.p.y, () => { drawShadow(this.p.x, this.p.y); drawPerson('nico', this.p.x, this.p.y, this.p.dir, this.p.fr, { blur: blurOf('nico'), seed: 3 }); }]);
+    L.sort((a, b) => a[0] - b[0]); for (const e of L) e[1]();
+    if (this.over) this.over();
+    POST.light = this.L || null; if (this.post) this.post();
+  }
+  drawUI() {
+    const seen = {};
+    for (const n of this.npcs) {
+      if (n.hidden || !n.talk || n.done || !(n.req || n.mark)) continue;
+      if (n.grp) { if (seen[n.grp]) continue; seen[n.grp] = 1; }
+      const bob = Math.round(Math.sin(G.time * 5 + n.x) * 1.5), x = Math.round(n.x), y = Math.round(n.y - (n.thing ? (n.ly || 14) + 10 : 34) + bob);
+      rect(x - 3, y, 7, 9, C('#fff6dc')); rect(x - 2, y - 1, 5, 11, C('#fff6dc')); pset(x, y + 10, C('#fff6dc'));
+      rect(x, y + 1, 1, 5, C('#c8463f')); pset(x, y + 7, C('#c8463f'));
+    }
+    const n = this.near;
+    if (n && canMove()) {
+      const label = n.thing ? n.label : nameOf(n.pid), x = n.x, y = n.y - (n.thing ? (n.ly || 14) : 34), w = textW(label) + 6;
+      rectA(x - w / 2, y - 1, w, 10, C('#120f1c'), 0.8);
+      text(label, Math.round(x - w / 2 + 3), y, n.thing ? C('#f2e9d8') : PEOPLE[n.pid].tag, { scramble: n.thing ? 0 : scrOf(n.pid) });
+    }
+  }
+}
+function faceTo(a, b) { const dx = b.x - a.x, dy = b.y - a.y; a.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down'); }
+
+// ---------- dialogue ----------
+async function say(pid, txt, o) {
+  o = o || {};
+  while (G.dialog) await until(() => !G.dialog);
+  const d = { pid, txt: txt.replace(/’/g, "'"), o, shown: 0, done: false, closed: false, thought: pid === null, pause: 0, t: 0, blipN: 0 };
+  d.lines = wrap(d.txt, d.thought ? 292 : 246);
+  if (d.lines.length > 4) console.warn('TOO LONG:', txt);
+  G.dialog = d;
+  await until(() => d.closed);
+  if (G.dialog === d) G.dialog = null;
+}
+const think = (t, o) => say(null, t, o);
+function updDialog(dt) {
+  const d = G.dialog; d.t += dt;
+  if (!d.done) {
+    if (d.pause > 0) d.pause -= dt;
+    else {
+      const before = Math.floor(d.shown); d.shown += dt * (d.o.speed || 48); const now = Math.floor(d.shown);
+      for (let i = before; i < now && i < d.txt.length; i++) {
+        const ch = d.txt[i];
+        if ('.!?,'.includes(ch) && i < d.txt.length - 1 && d.txt[i + 1] === ' ') { d.pause = ch === ',' ? 0.07 : 0.16; d.shown = i + 1; break; }
+        if (ch !== ' ' && d.blipN++ % 2 === 0) SFX.blip(d.thought ? 1.7 : PEOPLE[d.pid].voice);
+      }
+    }
+    if (d.t > 0.08 && hit('a')) d.shown = d.txt.length;
+    if (d.shown >= d.txt.length) { d.shown = d.txt.length; d.done = true; d.doneT = G.time; }
+  } else if (d.o.auto !== undefined) { if (G.time - d.doneT >= d.o.auto) d.closed = true; }
+  else if (hit('a')) d.closed = true;
+}
+function box(x, y, w, h, th) {
+  if (th) {
+    rectA(x, y, w, h, C('#0f0d1a'), 0.88);
+    for (let i = 0; i < w; i += 2) { pset(x + i, y, C('#7f9ad6')); pset(x + i, y + h - 1, C('#7f9ad6')); }
+    for (let j = 0; j < h; j += 2) { pset(x, y + j, C('#7f9ad6')); pset(x + w - 1, y + j, C('#7f9ad6')); }
+  } else { rect(x, y, w, h, C('#1b1730')); frameR(x, y, w, h, C('#f2e9d8')); frameR(x + 2, y + 2, w - 4, h - 4, C('#4a4266')); }
+}
+function namePlate(name, x, y, col, scr) { const w = textW(name) + 8; rect(x, y, w, 10, C('#1b1730')); frameR(x, y, w, 10, C('#f2e9d8')); text(name, x + 4, y + 2, col, { scramble: scr }); }
+function portrait(pid, x, y) { rect(x, y, 42, 42, C('#2a2442')); clip(x, y, 42, 42); drawScaled(pid, x, y, 3, blurOf(pid), 'down', 14); clip(); }
+function drawDialog(d) {
+  const bx = 4, by = H - 56, bw = W - 8, bh = 52; box(bx, by, bw, bh, d.thought); let tx = bx + 8;
+  if (!d.thought) { portrait(d.pid, bx + 5, by + 5); namePlate(nameOf(d.pid), bx + 6, by - 9, PEOPLE[d.pid].tag, scrOf(d.pid)); tx = bx + 54; }
+  let n = Math.floor(d.shown), y = by + 7;
+  for (const ln of d.lines) { if (n <= 0) break; text(ln.slice(0, Math.min(ln.length, n)), tx, y, d.thought ? C('#b9cdf5') : C('#f6efe0'), { sh: C('#0b0914') }); n -= ln.length + 1; y += 11; }
+  if (d.done && d.o.auto === undefined && Math.floor(G.time * 3) % 2 === 0) { const ax = bx + bw - 11, ay = by + bh - 8; rect(ax, ay, 5, 1, C('#ffd36b')); rect(ax + 1, ay + 1, 3, 1, C('#ffd36b')); pset(ax + 2, ay + 2, C('#ffd36b')); }
+}
+
+// ---------- choices: saying yes is a tap, saying what you mean is a hold ----------
+function choose(opts) {
+  const c = { opts: opts.map(x => typeof x === 'string' ? { t: x } : x), sel: 0, hold: 0, need: 0.35 + (G.fade || 0) / 100 * 1.7, armed: !KEYS.a, done: false, idx: -1, beat: 0 };
+  c.lines = c.opts.map(o => wrap(o.t, 236));
+  G.choice = c;
+  return until(() => c.done).then(() => {
+    G.choice = null; const op = c.opts[c.idx];
+    if (op.sige) G.sige = (G.sige || 0) + 1; if (op.hard) G.honest = (G.honest || 0) + 1;
+    return c.idx;
+  });
+}
+function updChoice(dt) {
+  const c = G.choice; if (!KEYS.a) c.armed = true;
+  if (hit('up')) { c.sel = (c.sel + c.opts.length - 1) % c.opts.length; c.hold = 0; SFX.move(); }
+  if (hit('down')) { c.sel = (c.sel + 1) % c.opts.length; c.hold = 0; SFX.move(); }
+  const op = c.opts[c.sel];
+  if (op.hard) {
+    if (KEYS.a && c.armed) {
+      c.hold += dt; c.beat -= dt; if (c.beat <= 0) { c.beat = 0.42; SFX.heart(); }
+      G.shake = Math.max(G.shake || 0, 0.25 + 0.6 * (G.fade || 0) / 100);
+      if (c.hold >= c.need) { c.idx = c.sel; c.done = true; SFX.select(); }
+    } else c.hold = Math.max(0, c.hold - dt * 2.5);
+    PRESS.a = false;
+  } else if (c.armed && hit('a')) { c.idx = c.sel; c.done = true; SFX.select(); }
+}
+function drawChoice(c) {
+  const rows = c.lines.reduce((s, l) => s + l.length, 0), bh = Math.max(52, 12 + rows * 10 + (c.opts.length - 1) * 5 + 6), bx = 4, by = H - bh - 4, bw = W - 8;
+  box(bx, by, bw, bh, false); portrait('nico', bx + 5, by + 5); namePlate(nameOf('nico'), bx + 6, by - 9, PEOPLE.nico.tag, 0);
+  const fade = (G.fade || 0) / 100; let y = by + 7 + (rows <= 2 ? 6 : 0);
+  c.opts.forEach((op, i) => {
+    const sel = i === c.sel, x = bx + 62;
+    if (sel) text('>', x - 8 + Math.round(Math.sin(G.time * 8)), y, C('#ffd36b'));
+    const o2 = { sh: C('#0b0914') };
+    if (op.hard) { o2.shake = sel && KEYS.a ? 1 + fade * 1.5 : fade * 0.7; o2.scramble = fade * 0.1; o2.seed = i + 4; }
+    let wmax = 0;
+    c.lines[i].forEach((ln, k) => { text(ln, x, y + k * 10, sel ? C('#fff3d6') : C('#8c86a3'), o2); wmax = Math.max(wmax, textW(ln)); });
+    y += c.lines[i].length * 10;
+    if (op.hard && sel) { rect(x, y, wmax, 1, C('#3a3456')); rect(x, y, Math.round(wmax * Math.min(1, c.hold / c.need)), 1, C('#ffd36b')); }
+    y += 5;
+  });
+  const op = c.opts[c.sel];
+  if (op.hard) { const h = G.touch ? 'hold A' : 'hold SPACE'; text(h, bx + bw - textW(h) - 7, by + bh - 10, C('#ffd36b')); }
+}
+
+// ---------- black-screen narration + title cards ----------
+function narrate(txt, o) {
+  o = o || {};
+  const n = { txt, o, shown: 0, done: false, closed: false, t: 0, bl: 0 }; n.lines = wrap(txt, 250);
+  G.narr = n; return until(() => n.closed).then(() => { if (G.narr === n) G.narr = null; });
+}
+function updNarr(dt) {
+  const n = G.narr; n.t += dt;
+  if (!n.done) {
+    const b = Math.floor(n.shown); n.shown += dt * 40; const a = Math.floor(n.shown);
+    for (let i = b; i < a && i < n.txt.length; i++) if (n.txt[i] !== ' ' && n.bl++ % 2 === 0) SFX.blip(1.3);
+    if (n.t > 0.08 && hit('a')) n.shown = n.txt.length;
+    if (n.shown >= n.txt.length) { n.shown = n.txt.length; n.done = true; n.doneT = G.time; }
+  } else if (n.o.auto !== undefined) { if (G.time - n.doneT > n.o.auto) n.closed = true; }
+  else if (hit('a')) n.closed = true;
+}
+function drawNarr(n) {
+  const lh = 12, y0 = Math.round(H / 2 - n.lines.length * lh / 2); let k = Math.floor(n.shown);
+  n.lines.forEach((ln, i) => { if (k <= 0) return; const x = Math.round(W / 2 - textW(ln) / 2); text(ln.slice(0, Math.min(ln.length, k)), x, y0 + i * lh, n.o.c || C('#e9e2d0')); k -= ln.length + 1; });
+  if (n.done && n.o.auto === undefined && Math.floor(G.time * 3) % 2 === 0) textC('v', W / 2, y0 + n.lines.length * lh + 6, C('#8c86a3'));
+}
+async function dayCard(title, sub, o) {
+  o = o || {}; G.wipe = 0;
+  G.card = { title, sub, a: 0, sc: o.scale || 3, c: o.c };
+  await tween(v => G.card.a = v, 0, 1, 0.45); SFX.pop();
+  await wait(o.hold === undefined ? 1.3 : o.hold);
+  await tween(v => G.card.a = v, 1, 0, 0.35); G.card = null; G.wipe = 1;
+}
+function drawCard(c) { FB.fill(BLACK); textC(c.title, W / 2, H / 2 - 16, c.c || C('#f2e9d8'), { scale: c.sc, dis: 1 - c.a }); if (c.sub) textC(c.sub, W / 2, H / 2 + 12, C('#8c86a3'), { dis: 1 - c.a }); }
+
+// ---------- HUD ----------
+function drawHUD() {
+  if (!G.hud) return;
+  rectA(0, 0, W, 11, C('#120f1c'), 0.8);
+  text(G.dayLabel || '', 4, 2, C('#f2e9d8'));
+  const n = G.friends.length, s = G.counterText || ('FRIENDS ' + n + '/10'), slots = G.counterText ? n : 10;
+  const sx = W - 4 - slots * 4, tw = textW(s);
+  text(s, sx - 6 - tw, 2, mix(C('#f2e9d8'), C('#ffd36b'), G.hudPulse || 0), { shake: G.counterGlitch || 0 });
+  for (let i = 0; i < slots; i++) {
+    let c = C('#3a3456');
+    if (i < n) {
+      const id = G.friends[i], pp = PEOPLE[id]; c = pp ? pp.shirt : C('#7aa07a');
+      const b = pp ? blurOf(id) : Math.min(1, 0.3 + (G.fade || 0) / 100 * 0.6);
+      c = desat(c, 1 - b * 0.9); if (hash(i, Math.floor(G.time * 8), 3) < b * 0.4) c = C('#55506a');
+    }
+    rect(sx + i * 4, 3, 3, 5, c);
+  }
+  if (G.obj) { const o = G.obj(); if (o) { clip(26, 0, sx - 32 - tw - 26, 11); text(o, 28, 2, C('#b9b2d6')); clip(); } }
+}
+
+// ---------- phone ----------
+const NAMECOL = { Josh: C('#d9822b'), Kat: C('#8d63b8'), Paolo: C('#2e8f88'), Marco: C('#c4473e'), Bea: C('#d0607f'), Ria: C('#4f9a52') };
+function phoneOpen(title, o) { o = o || {}; G.phone = Object.assign({ title, msgs: [], y: H, typing: null, clock: '9:47', group: false }, o); SFX.pop(); return tween(v => G.phone.y = v, H, 5, 0.35); }
+async function phoneMsg(from, txt, o) {
+  o = o || {}; const P = G.phone;
+  if (!o.me && o.typing !== 0) { P.typing = from; await wait(o.typing || 0.7); }
+  P.typing = null; P.msgs.push({ from, txt, me: !!o.me });
+  if (o.me) SFX.pop(); else { SFX.buzz(); G.shake = Math.max(G.shake || 0, 0.35); }
+  await wait(o.after === undefined ? 0.55 : o.after);
+}
+async function phoneClose() { await tween(v => G.phone.y = v, G.phone.y, H, 0.3); G.phone = null; }
+function drawPhone() {
+  const P = G.phone; if (!P) return;
+  rectA(0, 0, W, H, BLACK, 0.5 * (1 - (P.y - 5) / (H - 5)));
+  const pw = 128, ph = 170, px = Math.round(W / 2 - pw / 2), py = Math.round(P.y);
+  rect(px + 2, py, pw - 4, ph, C('#15131c')); rect(px, py + 2, pw, ph - 4, C('#15131c')); frameR(px + 1, py + 1, pw - 2, ph - 2, C('#3a3546'));
+  const sx = px + 5, sy = py + 14, sw = pw - 10, sh = ph - 26;
+  text(P.clock, px + 8, py + 4, C('#cfcadb')); rect(px + pw - 20, py + 5, 10, 5, C('#cfcadb')); rect(px + pw - 10, py + 6, 1, 3, C('#cfcadb'));
+  rect(sx, sy, sw, sh, C('#ece9e3')); rect(sx, sy, sw, 13, C('#3f6fb5')); text(P.title, sx + 4, sy + 3, WHITE);
+  clip(sx, sy + 13, sw, sh - 13);
+  let y = sy + sh - 4;
+  if (P.typing) { y -= 12; rect(sx + 4, y, 22, 10, WHITE); for (let i = 0; i < 3; i++) rect(sx + 8 + i * 5, y + 4 - (Math.floor(G.time * 6 + i) % 3 === 0 ? 1 : 0), 2, 2, C('#8c86a3')); y -= 4; }
+  for (let i = P.msgs.length - 1; i >= 0 && y > sy; i--) {
+    const m = P.msgs[i], showName = !m.me && P.group, lines = wrap(m.txt, sw - 24), nh = showName ? 9 : 0, h = lines.length * 10 + 3 + nh;
+    const w = Math.max(...lines.map(l => textW(l)), showName ? textW(m.from) : 0) + 7, x = m.me ? sx + sw - 4 - w : sx + 4; y -= h;
+    const bc = m.me ? C('#3f6fb5') : WHITE;
+    rect(x + 1, y, w - 2, h, bc); rect(x, y + 1, w, h - 2, bc);
+    if (showName) text(m.from, x + 3, y + 2, NAMECOL[m.from] || C('#555'));
+    lines.forEach((l, k) => text(l, x + 3, y + 2 + nh + k * 10, m.me ? WHITE : C('#2a2433')));
+    y -= 4;
+  }
+  clip();
+  rect(px + pw / 2 - 12, py + ph - 7, 24, 2, C('#4a4558'));
+}
+
+// ---------- render pipeline ----------
+const POST = { sat: 1, satFn: null, light: null, tint: null };
+const KEEP = new Uint8Array(W * H);
+let VIG = null;
+function postWorld() {
+  const s = POST.sat, sf = POST.satFn, L = POST.light, T = POST.tint, v = G.vig || 0;
+  if (s >= 1 && !sf && !L && !T && v <= 0) return;
+  if (!VIG) { VIG = new Float32Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const dx = (x - W / 2) / (W / 2), dy = (y - H / 2) / (H / 2); VIG[y * W + x] = clamp((dx * dx + dy * dy - 0.3) * 0.9, 0, 1); } }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, c = FB[i]; let r = c & 255, g = (c >>> 8) & 255, b = (c >>> 16) & 255;
+    const ss = KEEP[i] ? 1 : sf ? sf(x, y) : s;
+    if (ss < 1) { const l = (r * 77 + g * 150 + b * 29) >> 8; r = l + (r - l) * ss; g = l + (g - l) * ss; b = l + (b - l) * ss; }
+    if (L) { const k = i * 3; r *= L[k]; g *= L[k + 1]; b *= L[k + 2]; }
+    if (T) { r *= T[0]; g *= T[1]; b *= T[2]; }
+    if (v > 0) { const f = 1 - v * VIG[i]; r *= f; g *= f; b *= f; }
+    FB[i] = rgb(r, g, b);
+  }
+}
+const ROW = new Uint32Array(W);
+function finalPass() {
+  const gl2 = G.calm ? Math.min(G.glitch || 0, 0.12) : G.glitch || 0;
+  if (gl2 > 0.01) {
+    const tq = Math.floor(G.time * 30);
+    for (let y = 0; y < H; y++) {
+      if (hash(y >> 2, tq, 77) >= gl2 * 0.5) continue;
+      const sh = Math.round((hash(y >> 2, tq, 78) - 0.5) * gl2 * 40), split = hash(y, tq, 79) < gl2 * 0.6;
+      ROW.set(FB.subarray(y * W, y * W + W));
+      for (let x = 0; x < W; x++) { const sx = (x - sh + W * 2) % W; let c = ROW[sx]; if (split) { const c2 = ROW[(sx + 3) % W]; c = rgb(cR(c2), cG(c), cB(c)); } FB[y * W + x] = c; }
+    }
+  }
+  if ((G.flash || 0) > 0.01) rectA(0, 0, W, H, WHITE, G.calm ? Math.min(G.flash, 0.15) : G.flash);
+  const w = G.wipe || 0;
+  if (w > 0.001) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((BAY[(((y >> 1) & 3) << 2) | ((x >> 1) & 3)] + 0.5) / 16 < w) FB[y * W + x] = BLACK;
+}
+function update(dt) {
+  if (hit('calm')) { G.calm = !G.calm; FX.float(W / 2, 22, G.calm ? 'reduced motion: on' : 'reduced motion: off', C('#9be39a'), { life: 1.8, vy: -4 }); }
+  if (hit('xray') && G.scene && G.scene.kind !== 'title') { G.xray = !G.xray; SFX.pop(); }
+  if (G.xray) { G.xt = (G.xt || 0) + dt; musicTick(); return; }
+  G.time += dt;
+  if (G.scene && G.scene.update) G.scene.update(dt);
+  if (G.overlay) G.overlay.update(dt);
+  if (G.dialog) updDialog(dt); else if (G.choice) updChoice(dt); else if (G.narr) updNarr(dt);
+  weatherTick(dt); fxUpdate(dt); checkWaiters();
+  G.shake = Math.max(0, (G.shake || 0) - dt * 2); G.glitch = Math.max(G.glitchMin || 0, (G.glitch || 0) - dt * 1.5);
+  G.flash = Math.max(0, (G.flash || 0) - dt * 2); G.hudPulse = Math.max(0, (G.hudPulse || 0) - dt * 2); G.counterGlitch = Math.max(0, (G.counterGlitch || 0) - dt * 3);
+  if (AU.rainGain) AU.rainGain.gain.value = AU.muted ? 0 : Math.min(0.12, WX.rain * 0.12);
+  MUS.drop = G.musDrop !== undefined ? G.musDrop : clamp((G.fade || 0) / 100 * 0.65, 0, 0.7); MUS.detune = (G.fade || 0) * 0.5;
+  musicTick();
+}
+function draw() {
+  POST.sat = 1; POST.satFn = null; POST.light = null; POST.tint = null; KEEP.fill(0); clip();
+  const full = G.overlay && G.overlay.full;
+  if (full) G.overlay.draw(); else if (G.scene) G.scene.draw(); else FB.fill(BLACK);
+  fxDraw('w'); postWorld();
+  if (!full && G.scene && G.scene.drawUI) G.scene.drawUI();
+  if (G.overlay && G.overlay.drawUI) G.overlay.drawUI();
+  fxDraw('t'); drawHUD(); drawPhone();
+  if (G.dialog) drawDialog(G.dialog); else if (G.choice) drawChoice(G.choice);
+  if (G.narr) drawNarr(G.narr);
+  if (G.card) drawCard(G.card);
+  if (G.xray) drawXray();
+  finalPass();
+  if (G.err) { rect(0, H - 10, W, 10, C('#400')); text(G.err.slice(0, 60), 2, H - 9, C('#f88')); }
+  ctx.putImageData(IMG, 0, 0);
+  const s = G.calm ? 0 : G.shake || 0; cv.style.transform = s > 0.02 ? `translate(${((Math.random() - 0.5) * s * 6).toFixed(1)}px,${((Math.random() - 0.5) * s * 6).toFixed(1)}px)` : '';
+}
+async function runMinigame(m, before) {
+  const saved = FXL.splice(0), wr = WX.rain, wl = WX.leaves, hud = G.hud, cut = G.cut;
+  G.cut = true; await fadeOut(0.35); WX.rain = 0; WX.leaves = 0; G.hud = false;
+  G.overlay = m; m.paused = !!before; await fadeIn(0.35);
+  if (before) { await before(m); m.paused = false; }
+  await until(() => m.done);
+  if (m.after) await m.after(m);
+  await fadeOut(0.35); G.overlay = null; FXL.length = 0; FXL.push(...saved); WX.rain = wr; WX.leaves = wl; G.hud = hud;
+  POST.satFn = null; await fadeIn(0.35); G.cut = cut;
+  return m;
+}

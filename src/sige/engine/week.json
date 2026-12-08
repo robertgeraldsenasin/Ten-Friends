@@ -1,0 +1,581 @@
+{
+ "about": "Nico's week. Times are 'Day HH:MM'. Option 0 of every ask is 'sige lang' (sure, go ahead). Edit freely, then run `python -m sige lint-content`.",
+ "places": {
+  "campus": "campus",
+  "home": "home",
+  "arcade": "Kanto Arcade",
+  "org_room": "the circle room",
+  "kanto": "Lyn's"
+ },
+ "travel_minutes": [
+  [
+   "campus",
+   "home",
+   50
+  ],
+  [
+   "campus",
+   "arcade",
+   25
+  ],
+  [
+   "home",
+   "arcade",
+   35
+  ],
+  [
+   "campus",
+   "org_room",
+   5
+  ],
+  [
+   "org_room",
+   "arcade",
+   25
+  ],
+  [
+   "org_room",
+   "home",
+   50
+  ],
+  [
+   "arcade",
+   "kanto",
+   10
+  ],
+  [
+   "home",
+   "kanto",
+   15
+  ],
+  [
+   "campus",
+   "kanto",
+   30
+  ],
+  [
+   "org_room",
+   "kanto",
+   30
+  ]
+ ],
+ "week": [
+  {
+   "id": "mon_thermo",
+   "label": "Thermo",
+   "place": "campus",
+   "minutes": 180,
+   "from": "Mon 09:00",
+   "until": "Mon 12:00",
+   "owner": "school",
+   "priority": 9
+  },
+  {
+   "id": "mon_calc",
+   "label": "Calc 2",
+   "place": "campus",
+   "minutes": 180,
+   "from": "Mon 13:00",
+   "until": "Mon 16:00",
+   "owner": "school",
+   "priority": 9
+  },
+  {
+   "id": "tue_class",
+   "label": "Tuesday classes",
+   "place": "campus",
+   "minutes": 180,
+   "from": "Tue 09:00",
+   "until": "Tue 12:00",
+   "owner": "school",
+   "priority": 9
+  },
+  {
+   "id": "wed_lab",
+   "label": "Lab",
+   "place": "campus",
+   "minutes": 180,
+   "from": "Wed 09:00",
+   "until": "Wed 12:00",
+   "owner": "school",
+   "priority": 9
+  },
+  {
+   "id": "wed_ethics",
+   "label": "Ethics",
+   "place": "campus",
+   "minutes": 60,
+   "from": "Wed 15:00",
+   "until": "Wed 16:00",
+   "owner": "school",
+   "priority": 9
+  },
+  {
+   "id": "thu_class",
+   "label": "Thursday classes",
+   "place": "campus",
+   "minutes": 180,
+   "from": "Thu 09:00",
+   "until": "Thu 12:00",
+   "owner": "school",
+   "priority": 9
+  },
+  {
+   "id": "fri_lec",
+   "label": "Lecture",
+   "place": "campus",
+   "minutes": 180,
+   "from": "Fri 09:00",
+   "until": "Fri 12:00",
+   "owner": "school",
+   "priority": 9
+  },
+  {
+   "id": "fri_lab",
+   "label": "Lab",
+   "place": "campus",
+   "minutes": 240,
+   "from": "Fri 13:00",
+   "until": "Fri 17:00",
+   "owner": "school",
+   "priority": 9
+  },
+  {
+   "id": "mon_lunch",
+   "label": "lunch",
+   "place": "campus",
+   "minutes": 45,
+   "from": "Mon 12:00",
+   "until": "Mon 13:00",
+   "owner": "nico",
+   "want": true
+  },
+  {
+   "id": "wed_lunch",
+   "label": "lunch",
+   "place": "campus",
+   "minutes": 45,
+   "from": "Wed 12:00",
+   "until": "Wed 15:00",
+   "owner": "nico",
+   "want": true
+  },
+  {
+   "id": "fri_lunch",
+   "label": "lunch",
+   "place": "campus",
+   "minutes": 45,
+   "from": "Fri 12:00",
+   "until": "Fri 13:00",
+   "owner": "nico",
+   "want": true
+  },
+  {
+   "id": "mon_draw",
+   "label": "drawing",
+   "place": "home",
+   "minutes": 90,
+   "from": "Mon 20:00",
+   "until": "Mon 23:00",
+   "owner": "nico",
+   "want": true
+  },
+  {
+   "id": "wed_draw",
+   "label": "drawing",
+   "place": "home",
+   "minutes": 90,
+   "from": "Wed 20:00",
+   "until": "Wed 23:00",
+   "owner": "nico",
+   "want": true
+  },
+  {
+   "id": "mon_sleep",
+   "label": "sleep",
+   "place": "home",
+   "minutes": 420,
+   "from": "Mon 23:00",
+   "until": "Tue 08:10",
+   "owner": "nico",
+   "want": true
+  },
+  {
+   "id": "wed_sleep",
+   "label": "sleep",
+   "place": "home",
+   "minutes": 420,
+   "from": "Wed 23:00",
+   "until": "Thu 08:10",
+   "owner": "nico",
+   "want": true
+  },
+  {
+   "id": "fri_sleep",
+   "label": "sleep",
+   "place": "home",
+   "minutes": 420,
+   "from": "Sat 03:00",
+   "until": "Sat 12:00",
+   "owner": "nico",
+   "want": true
+  }
+ ],
+ "commitments": [
+  {
+   "id": "fri_arcade",
+   "label": "arcade with Josh",
+   "place": "arcade",
+   "minutes": 120,
+   "from": "Fri 19:00",
+   "until": "Fri 21:00",
+   "owner": "josh",
+   "priority": 2
+  },
+  {
+   "id": "sat_lugaw",
+   "label": "lugaw with Josh",
+   "place": "kanto",
+   "minutes": 60,
+   "from": "Sat 02:00",
+   "until": "Sat 03:00",
+   "owner": "josh",
+   "priority": 2
+  },
+  {
+   "id": "bea_slides",
+   "label": "Bea's slides",
+   "place": "home",
+   "minutes": 180,
+   "from": "Mon 20:00",
+   "until": "Mon 23:59",
+   "owner": "bea",
+   "mine": false,
+   "priority": 1
+  },
+  {
+   "id": "libre_run",
+   "label": "milk tea run",
+   "place": "campus",
+   "minutes": 30,
+   "from": "Mon 12:00",
+   "until": "Mon 12:30",
+   "owner": "barkada",
+   "mine": false,
+   "priority": 1
+  },
+  {
+   "id": "bea_report",
+   "label": "Bea's report",
+   "place": "home",
+   "minutes": 240,
+   "from": "Wed 19:00",
+   "until": "Thu 02:00",
+   "owner": "bea",
+   "mine": false,
+   "priority": 1
+  },
+  {
+   "id": "org_night",
+   "label": "Festival Eve setup",
+   "place": "org_room",
+   "minutes": 180,
+   "from": "Fri 19:00",
+   "until": "Fri 22:00",
+   "owner": "ria",
+   "mine": false,
+   "priority": 3
+  }
+ ],
+ "choices": {
+  "mon.josh": {
+   "at": "Mon 10:00",
+   "asked_by": null,
+   "options": {
+    "0": [
+     "fri_arcade",
+     "sat_lugaw"
+    ],
+    "1": [
+     "fri_arcade",
+     "sat_lugaw"
+    ]
+   }
+  },
+  "mon.bea": {
+   "at": "Mon 10:30",
+   "asked_by": "bea",
+   "options": {
+    "0": [
+     "bea_slides"
+    ],
+    "1": []
+   }
+  },
+  "mon.barkada": {
+   "at": "Mon 11:50",
+   "asked_by": "barkada",
+   "options": {
+    "0": [
+     "libre_run"
+    ],
+    "1": []
+   }
+  },
+  "wed.bea": {
+   "at": "Wed 10:00",
+   "asked_by": "bea",
+   "options": {
+    "0": [
+     "bea_report"
+    ],
+    "1": []
+   }
+  },
+  "wed.marco": {
+   "at": "Wed 12:10",
+   "asked_by": "marco",
+   "options": {
+    "0": [],
+    "1": []
+   }
+  },
+  "wed.ria": {
+   "at": "Wed 12:40",
+   "asked_by": "ria",
+   "options": {
+    "0": [
+     "org_night"
+    ],
+    "1": []
+   }
+  },
+  "wed.josh": {
+   "at": "Wed 16:20",
+   "asked_by": null,
+   "options": {
+    "0": [],
+    "1": []
+   }
+  },
+  "fri.barkada": {
+   "at": "Fri 12:10",
+   "asked_by": "barkada",
+   "options": {
+    "0": [],
+    "1": []
+   }
+  }
+ },
+ "groups": {
+  "barkada": [
+   "marco",
+   "paolo",
+   "kat"
+  ]
+ },
+ "names": {
+  "nico": "Nico",
+  "josh": "Josh",
+  "bea": "Bea",
+  "marco": "Marco",
+  "paolo": "Paolo",
+  "kat": "Kat",
+  "ria": "Ria",
+  "org": "Committee chat"
+ },
+ "secret": {
+  "choice": "fri.barkada",
+  "told_to": [
+   "marco",
+   "paolo",
+   "kat"
+  ],
+  "deadlines": {
+   "by_9pm": "Fri 21:00",
+   "by_lugaw": "Sat 02:00"
+  }
+ },
+ "ties": [
+  [
+   "marco",
+   "paolo",
+   0.9,
+   30
+  ],
+  [
+   "marco",
+   "kat",
+   0.8,
+   45
+  ],
+  [
+   "paolo",
+   "kat",
+   0.8,
+   45
+  ],
+  [
+   "marco",
+   "josh",
+   0.55,
+   240
+  ],
+  [
+   "paolo",
+   "josh",
+   0.35,
+   300
+  ],
+  [
+   "kat",
+   "josh",
+   0.25,
+   360
+  ],
+  [
+   "kat",
+   "bea",
+   0.6,
+   120
+  ],
+  [
+   "bea",
+   "josh",
+   0.3,
+   480
+  ],
+  [
+   "kat",
+   "ria",
+   0.4,
+   180
+  ],
+  [
+   "bea",
+   "ria",
+   0.5,
+   240
+  ],
+  [
+   "ria",
+   "org",
+   0.7,
+   120
+  ],
+  [
+   "org",
+   "josh",
+   0.1,
+   600
+  ]
+ ],
+ "beats": [
+  {
+   "name": "saying yes to Bea costs his Monday drawing",
+   "choices": {
+    "mon.josh": 0,
+    "mon.bea": 0
+   },
+   "expect": {
+    "dropped": [
+     "mon_draw"
+    ]
+   }
+  },
+  {
+   "name": "the milk tea run eats his Monday lunch",
+   "choices": {
+    "mon.barkada": 0
+   },
+   "expect": {
+    "dropped": [
+     "mon_lunch"
+    ]
+   }
+  },
+  {
+   "name": "Bea's report costs Wednesday's drawing, not his sleep",
+   "choices": {
+    "wed.bea": 0
+   },
+   "expect": {
+    "dropped": [
+     "wed_draw"
+    ],
+    "kept": [
+     "wed_sleep"
+    ]
+   }
+  },
+  {
+   "name": "Festival Eve clashes with Josh, and a people-pleaser gives up Josh",
+   "choices": {
+    "mon.josh": 0,
+    "wed.ria": 0
+   },
+   "expect": {
+    "clash": [
+     "fri_arcade",
+     "org_night"
+    ],
+    "drop": "fri_arcade"
+   }
+  },
+  {
+   "name": "without the promise to Josh, Festival Eve costs nothing",
+   "choices": {
+    "wed.ria": 0
+   },
+   "expect": {
+    "clashes": 0,
+    "lost_minutes": 0
+   }
+  },
+  {
+   "name": "an honest week loses nothing",
+   "choices": {
+    "mon.josh": 1,
+    "mon.bea": 1,
+    "mon.barkada": 1,
+    "wed.bea": 1,
+    "wed.marco": 1,
+    "wed.ria": 1,
+    "wed.josh": 1,
+    "fri.barkada": 1
+   },
+   "expect": {
+    "lost_minutes": 0,
+    "clashes": 0
+   }
+  },
+  {
+   "name": "yes to everything costs him at least five hours of his own",
+   "choices": {
+    "mon.josh": 0,
+    "mon.bea": 0,
+    "mon.barkada": 0,
+    "wed.bea": 0,
+    "wed.marco": 0,
+    "wed.ria": 0,
+    "wed.josh": 0,
+    "fri.barkada": 0
+   },
+   "expect": {
+    "lost_at_least": 300
+   }
+  },
+  {
+   "name": "a told secret usually reaches Josh before the lugaw",
+   "choices": {
+    "fri.barkada": 0
+   },
+   "expect": {
+    "josh_odds_between": [
+     0.6,
+     0.95
+    ]
+   }
+  }
+ ]
+}
