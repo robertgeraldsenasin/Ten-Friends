@@ -2,11 +2,12 @@
 // ============================================================
 //  CORE: framebuffer, colour, primitives, bitmap font, input, synth audio
 //  Every pixel on screen is written into FB by code. No images, no fonts.
+//  The game is laid out on a 320x180 grid and drawn at 640x360.
 // ============================================================
-const W = 320, H = 180;
+const W = 320, H = 180, S = 2, FW = W * S, FH = H * S;   // game units are 320x180; each one is SxS screen pixels
 const cv = document.getElementById('screen');
 const ctx = cv.getContext('2d', { alpha: false });
-const IMG = ctx.createImageData(W, H);
+const IMG = ctx.createImageData(FW, FH);
 const FB = new Uint32Array(IMG.data.buffer);
 const G = { time: 0 };
 
@@ -24,44 +25,62 @@ function desat(c, s) { if (s >= 1) return c; const l = lum(c); return rgb(l + (c
 const BLACK = C('#000000'), WHITE = C('#ffffff'), INK = C('#1d1424');
 
 // ---------- primitives ----------
-let CX0 = 0, CY0 = 0, CX1 = W, CY1 = H;
+// Coordinates are game units (320x180) and may be fractional; the buffer is FW x FH screen pixels.
+// Inside ellF and rectFn callbacks FINE is on, and pset / pblend / pmul / dith work on single screen pixels.
+let CX0 = 0, CY0 = 0, CX1 = FW, CY1 = FH, FINE = 0;
 function clip(x, y, w, h) {
-  if (x === undefined) { CX0 = 0; CY0 = 0; CX1 = W; CY1 = H; return; }
-  CX0 = Math.max(0, Math.floor(x)); CY0 = Math.max(0, Math.floor(y)); CX1 = Math.min(W, Math.floor(x + w)); CY1 = Math.min(H, Math.floor(y + h));
+  if (x === undefined) { CX0 = 0; CY0 = 0; CX1 = FW; CY1 = FH; return; }
+  CX0 = Math.max(0, Math.floor(x * S)); CY0 = Math.max(0, Math.floor(y * S)); CX1 = Math.min(FW, Math.floor((x + w) * S)); CY1 = Math.min(FH, Math.floor((y + h) * S));
 }
-function pset(x, y, c) { x = Math.floor(x); y = Math.floor(y); if (x < CX0 || y < CY0 || x >= CX1 || y >= CY1) return; FB[y * W + x] = c; }
-function pget(x, y) { x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= W || y >= H) return BLACK; return FB[y * W + x]; }
-function pblend(x, y, c, a) { x = Math.floor(x); y = Math.floor(y); if (x < CX0 || y < CY0 || x >= CX1 || y >= CY1) return; const i = y * W + x; FB[i] = mix(FB[i], c, a); }
-function pmul(x, y, f) { x = Math.floor(x); y = Math.floor(y); if (x < CX0 || y < CY0 || x >= CX1 || y >= CY1) return; const i = y * W + x; FB[i] = shade(FB[i], f); }
-function rect(x, y, w, h, c) {
-  x = Math.floor(x); y = Math.floor(y); w = Math.floor(w); h = Math.floor(h);
-  const x0 = Math.max(CX0, x), y0 = Math.max(CY0, y), x1 = Math.min(CX1, x + w), y1 = Math.min(CY1, y + h);
-  if (x1 <= x0) return;
-  for (let j = y0; j < y1; j++) FB.fill(c, j * W + x0, j * W + x1);
-}
+// h-prefixed primitives take screen pixels
+function hrect(X, Y, w, h, c) { const x0 = X < CX0 ? CX0 : X, y0 = Y < CY0 ? CY0 : Y, x1 = Math.min(CX1, X + w), y1 = Math.min(CY1, Y + h); if (x1 <= x0) return; for (let j = y0; j < y1; j++) FB.fill(c, j * FW + x0, j * FW + x1); }
+function hset(X, Y, c) { if (X < CX0 || Y < CY0 || X >= CX1 || Y >= CY1) return; FB[Y * FW + X] = c; }
+function hblend(X, Y, c, a) { if (X < CX0 || Y < CY0 || X >= CX1 || Y >= CY1) return; const i = Y * FW + X; FB[i] = mix(FB[i], c, a); }
+function pset(x, y, c) { const X = Math.floor(x * S), Y = Math.floor(y * S); if (FINE) hset(X, Y, c); else hrect(X, Y, S, S, c); }
+function pget(x, y) { const X = Math.floor(x * S), Y = Math.floor(y * S); if (X < 0 || Y < 0 || X >= FW || Y >= FH) return BLACK; return FB[Y * FW + X]; }
+function pblend(x, y, c, a) { const X = Math.floor(x * S), Y = Math.floor(y * S), n = FINE ? 1 : S; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) hblend(X + i, Y + j, c, a); }
+function pmul(x, y, f) { const X = Math.floor(x * S), Y = Math.floor(y * S), n = FINE ? 1 : S; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const xx = X + i, yy = Y + j; if (xx < CX0 || yy < CY0 || xx >= CX1 || yy >= CY1) continue; const k = yy * FW + xx; FB[k] = shade(FB[k], f); } }
+function rect(x, y, w, h, c) { const X = Math.floor(x * S), Y = Math.floor(y * S); hrect(X, Y, Math.floor((x + w) * S) - X, Math.floor((y + h) * S) - Y, c); }
 function rectFn(x, y, w, h, fn) {
-  x = Math.floor(x); y = Math.floor(y);
-  const x0 = Math.max(CX0, x), y0 = Math.max(CY0, y), x1 = Math.min(CX1, x + w), y1 = Math.min(CY1, y + h);
-  for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const k = j * W + i; FB[k] = fn(FB[k], i, j); }
+  const x0 = Math.max(CX0, Math.floor(x * S)), y0 = Math.max(CY0, Math.floor(y * S)), x1 = Math.min(CX1, Math.floor((x + w) * S)), y1 = Math.min(CY1, Math.floor((y + h) * S)), was = FINE; FINE = 1;
+  for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const k = j * FW + i; FB[k] = fn(FB[k], i / S, j / S); }
+  FINE = was;
 }
 function rectA(x, y, w, h, c, a) { rectFn(x, y, w, h, v => mix(v, c, a)); }
 function rectMul(x, y, w, h, f) { rectFn(x, y, w, h, v => shade(v, f)); }
 const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-function dith(x, y) { return (BAY[((y & 3) << 2) | (x & 3)] + 0.5) / 16; }
+function dith(x, y) { return FINE ? (BAY[((Math.floor(y * S) & 3) << 2) | (Math.floor(x * S) & 3)] + 0.5) / 16 : (BAY[((y & 3) << 2) | (x & 3)] + 0.5) / 16; }
 function rectD(x, y, w, h, c, d) { rectFn(x, y, w, h, (v, i, j) => dith(i, j) < d ? c : v); }
 function frameR(x, y, w, h, c) { rect(x, y, w, 1, c); rect(x, y + h - 1, w, 1, c); rect(x, y, 1, h, c); rect(x + w - 1, y, 1, h, c); }
 function ellF(cx, cy, rx, ry, fn) {
-  for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
-    const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, d = dx * dx + dy * dy;
-    if (d <= 1) fn(x, y, d);
+  const was = FINE; FINE = 1;
+  for (let Y = Math.floor((cy - ry) * S); Y <= (cy + ry) * S; Y++) for (let X = Math.floor((cx - rx) * S); X <= (cx + rx) * S; X++) {
+    const dx = ((X + 0.5) / S - cx) / rx, dy = ((Y + 0.5) / S - cy) / ry, d = dx * dx + dy * dy;
+    if (d <= 1) fn(X / S, Y / S, d);
   }
+  FINE = was;
 }
 function disc(cx, cy, r, c) { ellF(cx, cy, r, r, (x, y) => pset(x, y, c)); }
 function line(x0, y0, x1, y1, c) {
-  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  x0 = Math.round(x0 * S); y0 = Math.round(y0 * S); x1 = Math.round(x1 * S); y1 = Math.round(y1 * S);
   const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   let e = dx + dy;
-  for (let n = 0; n < 500; n++) { pset(x0, y0, c); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+  for (let n = 0; n < 1200; n++) { hrect(x0, y0, S, S, c); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+}
+function vgrad(y0, y1, c0, c1) { for (let Y = y0 * S; Y < y1 * S; Y++) hrect(0, Y, FW, 1, mix(c0, c1, (Y / S - y0) / (y1 - y0))); }
+// doubles a 1-bit shape and rounds its stair-steps (the EPX rule), so glyphs and arrows get real curves at 2x
+function epx(on, w, h) {
+  const out = new Uint8Array(w * h * 4), W2 = w * 2;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const P = on(x, y), A = on(x, y - 1), B = on(x + 1, y), Cc = on(x - 1, y), D = on(x, y + 1);
+    let p1 = P, p2 = P, p3 = P, p4 = P;
+    if (Cc === A && Cc !== D && A !== B) p1 = A;
+    if (A === B && A !== Cc && B !== D) p2 = B;
+    if (D === Cc && D !== B && Cc !== A) p3 = Cc;
+    if (B === D && B !== A && D !== Cc) p4 = D;
+    const k = y * 2 * W2 + x * 2; out[k] = p1 ? 1 : 0; out[k + 1] = p2 ? 1 : 0; out[k + W2] = p3 ? 1 : 0; out[k + W2 + 1] = p4 ? 1 : 0;
+  }
+  return out;
 }
 function hash(x, y, s) {
   let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul((s | 0) + 7, 1442695041);
@@ -116,28 +135,30 @@ const GL = {
 };
 const FONT = {};
 for (const k in GL) {
-  const rows = GL[k].split('/'); const w = Math.max(...rows.map(r => r.length)); const px = [];
+  const rows = GL[k].split('/'); const w = Math.max(...rows.map(r => r.length)); const px = [], hx = [];
   rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '#') px.push(x, y); });
-  FONT[k] = { w, px };
+  const hi = epx((x, y) => y >= 0 && y < rows.length && rows[y][x] === '#', w, rows.length);
+  for (let y = 0; y < rows.length * 2; y++) for (let x = 0; x < w * 2; x++) if (hi[y * w * 2 + x]) hx.push(x, y);
+  FONT[k] = { w, px, hx };   // px: the 5x7 design; hx: the same glyph at twice the detail, which is what gets drawn
 }
-FONT[' '] = { w: 2, px: [] };
+FONT[' '] = { w: 2, px: [], hx: [] };
 const SCR = 'ABCDEFGHJKLMNOPRSTUVWXYZ#%&@?';
 function gl(ch) { return FONT[ch] || FONT['?']; }
 function textW(s, sc = 1) { let w = 0; for (const ch of s) w += (gl(ch).w + 1) * sc; return Math.max(0, w - sc); }
 function text(s, x, y, c, o) {
-  o = o || {}; const sc = o.scale || 1; let cx = Math.floor(x), i = 0; const tq = Math.floor(G.time * (G.calm ? 3 : 12));
+  o = o || {}; const sc = o.scale || 1; let cx = Math.floor(x * S) / S, i = 0; const tq = Math.floor(G.time * (G.calm ? 3 : 12)), by0 = Math.floor(y * S);
   for (const ch of s) {
     if (o.max !== undefined && i >= o.max) break;
     let g = gl(ch), ox = 0, oy = 0;
     if (o.wave) oy = Math.round(Math.sin(G.time * 6 + i * 0.6) * o.wave);
     if (o.shake) { ox = Math.round((hash(i, tq, 5) - 0.5) * 2 * o.shake); oy += Math.round((hash(i, tq, 9) - 0.5) * 2 * o.shake); }
     if (o.scramble && ch !== ' ' && hash(i, tq, o.seed || 3) < o.scramble) g = gl(SCR[Math.floor(hash(i, tq, 11) * SCR.length)]);
-    const col = o.colors ? o.colors[i % o.colors.length] : c;
-    for (let k = 0; k < g.px.length; k += 2) {
-      const px = cx + ox + g.px[k] * sc, py = Math.floor(y) + oy + g.px[k + 1] * sc;
+    const col = o.colors ? o.colors[i % o.colors.length] : c, bx = Math.round((cx + ox) * S), by = by0 + oy * S, hx = g.hx;
+    for (let k = 0; k < hx.length; k += 2) {
+      const px = bx + hx[k] * sc, py = by + hx[k + 1] * sc;
       if (o.dis && hash(px, py, tq) < o.dis) continue;
-      if (o.sh !== undefined) rect(px + sc, py + sc, sc, sc, o.sh);
-      rect(px, py, sc, sc, col);
+      if (o.sh !== undefined) hrect(px + S * sc, py + S * sc, sc, sc, o.sh);
+      hrect(px, py, sc, sc, col);
     }
     cx += (g.w + 1) * sc; i++;
   }

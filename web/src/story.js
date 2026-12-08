@@ -121,7 +121,7 @@ function titleScene(skip) {
       if (Math.random() < dt * 14) P_({ kind: 'px', x: rr(0, W), y: H + 1, vx: rr(-3, 3), vy: rr(-16, -6), c: pick([C('#3a3456'), C('#55507a'), C('#8a7a50')]), life: rr(5, 10) });
     },
     draw() {
-      for (let y = 0; y < H; y++) rect(0, y, W, 1, mix(C('#0f0c1a'), C('#2a2140'), y / H));
+      vgrad(0, H, C('#0f0c1a'), C('#2a2140'));
       ellF(160, 134, 60, 8, (x, y, d) => { if (dith(x, y) < (1 - d) * 0.6) pset(x, y, C('#3a2f52')); });
       const b = (Math.sin(s.t * 0.9) + 1) / 2 * 0.8; drawShadow(160, 132, 6); drawPerson('nico', 160, 132, 'down', 0, { blur: b, seed: 3 });
     },
@@ -428,7 +428,7 @@ function circleScene() {
       for (let k = 0; k < 10; k++) { const lx = 14 + k * 32; drawLantern(lx, 7 + Math.round(Math.sin((lx + 1) / W * Math.PI) * 8), k % 2 ? C('#f4efe4') : C('#d8453a'), 0.55 + s.pulse * 0.45); }
       const nx = 84 + Math.min(80, s.t * 16), L = ppl.map(([pid, x, y, dir, seed]) => [y, () => { drawShadow(x, y); drawPerson(pid, x, y, dir, 0, { blur: 0.9, seed }); }]);
       L.push([160, () => {
-        drawShadow(nx, 160); drawPerson('nico', nx, 160, 'right', Math.floor(s.t * 7) % 4, { blur: blurOf('nico'), seed: 3 });
+        drawShadow(nx, 160); drawPerson('nico', nx, 160, 'right', (s.t * 7) % 4, { blur: blurOf('nico'), seed: 3 });
         rect(nx + 3, 140, 11, 2, C('#7a8290')); rect(nx + 3, 140, 2, 13, C('#5a6270')); rect(nx + 12, 140, 2, 13, C('#5a6270'));
       }]);
       L.sort((a, b) => a[0] - b[0]); for (const e of L) e[1]();
@@ -641,7 +641,7 @@ async function credits() {
 function galleryScene() {
   const cells = [
     { n: 'dust puff', tick(c, dt) { c.d = (c.d || 0) - dt; if (c.d <= 0 && c.px) { c.d = 0.22; FX.dust(c.px, c.y0 + 40); } },
-      draw(c) { const t = G.time; c.px = c.x + 18 + (Math.sin(t * 1.2) * 0.5 + 0.5) * 44; drawShadow(c.px, c.y0 + 40); drawPerson('nico', c.px, c.y0 + 40, Math.cos(t * 1.2) > 0 ? 'right' : 'left', Math.floor(t * 8) % 4); } },
+      draw(c) { const t = G.time; c.px = c.x + 18 + (Math.sin(t * 1.2) * 0.5 + 0.5) * 44; drawShadow(c.px, c.y0 + 40); drawPerson('nico', c.px, c.y0 + 40, Math.cos(t * 1.2) > 0 ? 'right' : 'left', (t * 8) % 4); } },
     { n: '+1 friend', tick(c, dt) { c.d = (c.d || 0) - dt; if (c.d <= 0) { c.d = 1.4; FX.sparkle(c.x + 40, c.y0 + 14, [C('#e07a98'), C('#fff3b0'), WHITE], 14); FX.float(c.x + 40, c.y0 + 8, '+1 friend', C('#fff3b0')); } },
       draw(c) { drawShadow(c.x + 40, c.y0 + 40); drawPerson('bea', c.x + 40, c.y0 + 40, 'down', 0); } },
     { n: 'rain + ripples', bg: C('#1f2a3a'), tick(c, dt) { c.a = (c.a || 0) + dt * 40; while (c.a > 1) { c.a--; const fy = c.y0 + rr(30, 46); P_({ kind: 'drop', x: rr(c.x, c.x + 96), y: c.y0 - 4, vx: -40, vy: 240, c: C('#a7b8cf'), life: 2, floor: fy, onFloor: p => { p.dead = 1; if (Math.random() < 0.5) FX.ripple(p.x, p.y, p.cell); } }); } },
@@ -658,7 +658,7 @@ function galleryScene() {
       draw(c) { rect(c.x + 30, c.y0 + 28, 20, 12, C('#9aa3ad')); rect(c.x + 28, c.y0 + 27, 24, 2, C('#c9d0d8')); rect(c.x + 8, c.y0 + 40, 64, 6, C('#8a5a38')); },
       post(c) { rectFn(c.x + 1, c.y0 + 1, 78, 54, (v, x, y) => { const d = Math.hypot(x - (c.x + 40), y - (c.y0 + 18)) / 52, f = d < 1 ? 0.45 + 0.9 * (1 - d) * (1 - d) : 0.45, q = Math.round(f * 5 + dith(x, y) - 0.5) / 5; return rgb(cR(v) * q * 1.08, cG(v) * q * 0.92, cB(v) * q * 0.72); }); } },
     { n: 'glitch', draw(c) { textC('sige lang', c.x + 40, c.y0 + 8, C('#ffd36b'), { sh: INK }); textC('sige lang', c.x + 40, c.y0 + 18, C('#ff9fbc')); drawShadow(c.x + 40, c.y0 + 40); drawPerson('nico', c.x + 40, c.y0 + 40, 'down', 0); },
-      post(c) { const tq = Math.floor(G.time * 20); if (hash(1, tq, 5) < 0.55) for (let y = c.y0 + 1; y < c.y0 + 55; y++) { if (hash(y >> 2, tq, 7) < 0.35) { const sh = Math.round((hash(y >> 2, tq, 8) - 0.5) * 14), row = FB.slice(y * W + c.x + 1, y * W + c.x + 79); for (let x = 0; x < 78; x++) FB[y * W + c.x + 1 + x] = row[((x - sh) % 78 + 78) % 78]; } } } },
+      post(c) { const tq = Math.floor(G.time * 20); if (hash(1, tq, 5) < 0.55) for (let Y = (c.y0 + 1) * S; Y < (c.y0 + 55) * S; Y++) { const y = Y >> 1; if (hash(y >> 2, tq, 7) < 0.35) { const sh = Math.round((hash(y >> 2, tq, 8) - 0.5) * 14) * S, x0 = Y * FW + (c.x + 1) * S, n = 78 * S, row = FB.slice(x0, x0 + n); for (let x = 0; x < n; x++) FB[x0 + x] = row[((x - sh) % n + n) % n]; } } } },
     { n: 'color returns', draw(c) { rect(c.x + 1, c.y0 + 1, 78, 34, C('#7fb8e8')); disc(c.x + 64, c.y0 + 12, 6, C('#f2c46b')); rect(c.x + 1, c.y0 + 34, 78, 21, C('#5f8d40')); drawPerson('josh', c.x + 30, c.y0 + 42, 'right', 0); drawPerson('nico', c.x + 50, c.y0 + 42, 'left', 0); },
       post(c) { const r = (G.time * 30) % 100; rectFn(c.x + 1, c.y0 + 1, 78, 54, (v, x, y) => { const d = Math.hypot(x - (c.x + 40), y - (c.y0 + 30)); if (d < r) return v; if (d < r + 2) return WHITE; const l = lum(v); return rgb(l, l, l); }); } },
   ];
@@ -708,9 +708,11 @@ function frame(now) {
 }
 G.touch = matchMedia('(pointer:coarse)').matches;
 function fit() {
+  // s is the size of one game unit in CSS pixels; the canvas itself is FW x FH
   const aw = innerWidth - 16, ah = innerHeight - (G.touch ? 190 : 40); let s = Math.min(aw / W, ah / H);
-  if (s >= 2) s = Math.floor(s); s = Math.max(0.5, s);
+  if (s >= 2) s = Math.floor(s * 2) / 2; s = Math.max(0.5, s);
   cv.style.width = Math.round(W * s) + 'px'; cv.style.height = Math.round(H * s) + 'px';
+  cv.style.imageRendering = s >= 2 ? 'pixelated' : 'auto';
 }
 addEventListener('resize', fit); fit();
 document.querySelectorAll('[data-k]').forEach(b => {

@@ -23,7 +23,7 @@ STATE = """()=>{const s=G.scene||{};const o=G.overlay;return {
 def snap(page, name):
     name = re.sub(r'[^\w.-]', '_', name)  # artifact uploads reject : " < > | * ? in file names
     data = page.evaluate("()=>document.getElementById('screen').toDataURL()")
-    Image.open(io.BytesIO(base64.b64decode(data.split(',')[1]))).resize((960, 540), Image.NEAREST).save(f'{OUT}/{name}.png')
+    Image.open(io.BytesIO(base64.b64decode(data.split(',')[1]))).resize((1280, 720), Image.NEAREST).save(f'{OUT}/{name}.png')
 
 with sync_playwright() as p:
     exe = '/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None

@@ -45,11 +45,16 @@ class MapScene {
     const p = this.p, free = canMove() && !p.hidden; let mx = 0, my = 0;
     if (free) { if (KEYS.left) mx--; if (KEYS.right) mx++; if (KEYS.up) my--; if (KEYS.down) my++; }
     if (p.auto) { const dx = p.auto.x - p.x, dy = p.auto.y - p.y, d = Math.hypot(dx, dy); if (d < 1.5) { p.x = p.auto.x; p.y = p.auto.y; p.auto = null; } else { mx = dx / d; my = dy / d; } }
+    // velocity eases toward the input so starts and stops aren't abrupt
+    const l = Math.hypot(mx, my) || 1, ease = p.auto ? 1 : Math.min(1, dt * 18);
+    p.vx = (p.vx || 0) + (mx / l * this.speed - (p.vx || 0)) * ease; p.vy = (p.vy || 0) + (my / l * this.speed - (p.vy || 0)) * ease;
+    if (Math.abs(p.vx) + Math.abs(p.vy) > 0.5) {
+      const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
+      if (p.auto) { p.x = nx; p.y = ny; } else { if (!this.blocked(nx, p.y)) p.x = nx; else p.vx = 0; if (!this.blocked(p.x, ny)) p.y = ny; else p.vy = 0; }
+    } else { p.vx = 0; p.vy = 0; }
     if (mx || my) {
-      const l = Math.hypot(mx, my), sp = this.speed * dt, nx = p.x + mx / l * sp, ny = p.y + my / l * sp;
-      if (p.auto) { p.x = nx; p.y = ny; } else { if (!this.blocked(nx, p.y)) p.x = nx; if (!this.blocked(p.x, ny)) p.y = ny; }
       p.dir = Math.abs(mx) > Math.abs(my) ? (mx < 0 ? 'left' : 'right') : (my < 0 ? 'up' : 'down');
-      p.at += dt; p.fr = Math.floor(p.at * 8) % 4; p.dustT -= dt;
+      p.at += dt; p.fr = (p.at * 8) % 4; p.dustT -= dt;
       if (p.dustT <= 0) { p.dustT = 0.3; if (this.dust !== false) FX.dust(p.x, p.y); SFX.step(); }
     } else { p.at = 0; p.fr = 0; }
     this.near = null;
@@ -133,7 +138,7 @@ function box(x, y, w, h, th) {
   } else { rect(x, y, w, h, C('#1b1730')); frameR(x, y, w, h, C('#f2e9d8')); frameR(x + 2, y + 2, w - 4, h - 4, C('#4a4266')); }
 }
 function namePlate(name, x, y, col, scr) { const w = textW(name) + 8; rect(x, y, w, 10, C('#1b1730')); frameR(x, y, w, 10, C('#f2e9d8')); text(name, x + 4, y + 2, col, { scramble: scr }); }
-function portrait(pid, x, y) { rect(x, y, 42, 42, C('#2a2442')); clip(x, y, 42, 42); drawScaled(pid, x, y, 3, blurOf(pid), 'down', 14); clip(); }
+function portrait(pid, x, y) { rect(x, y, 42, 42, C('#2a2442')); clip(x, y, 42, 42); drawScaled(pid, x + 5, y + 4, 2, blurOf(pid), 'down', 19); clip(); }
 function drawDialog(d) {
   const bx = 4, by = H - 56, bw = W - 8, bh = 52; box(bx, by, bw, bh, d.thought); let tx = bx + 8;
   if (!d.thought) { portrait(d.pid, bx + 5, by + 5); namePlate(nameOf(d.pid), bx + 6, by - 9, PEOPLE[d.pid].tag, scrOf(d.pid)); tx = bx + 54; }
@@ -273,15 +278,17 @@ function drawPhone() {
 
 // ---------- render pipeline ----------
 const POST = { sat: 1, satFn: null, light: null, tint: null };
-const KEEP = new Uint8Array(W * H);
+const KEEP = new Uint8Array(FW * FH);
 let VIG = null;
+const SATROW = new Float32Array(W);
 function postWorld() {
   const s = POST.sat, sf = POST.satFn, L = POST.light, T = POST.tint, v = G.vig || 0;
   if (s >= 1 && !sf && !L && !T && v <= 0) return;
-  if (!VIG) { VIG = new Float32Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const dx = (x - W / 2) / (W / 2), dy = (y - H / 2) / (H / 2); VIG[y * W + x] = clamp((dx * dx + dy * dy - 0.3) * 0.9, 0, 1); } }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x, c = FB[i]; let r = c & 255, g = (c >>> 8) & 255, b = (c >>> 16) & 255;
-    const ss = KEEP[i] ? 1 : sf ? sf(x, y) : s;
+  if (!VIG) { VIG = new Float32Array(FW * FH); for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) { const dx = (x - FW / 2) / (FW / 2), dy = (y - FH / 2) / (FH / 2); VIG[y * FW + x] = clamp((dx * dx + dy * dy - 0.3) * 0.9, 0, 1); } }
+  for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
+    const i = y * FW + x, c = FB[i]; let r = c & 255, g = (c >>> 8) & 255, b = (c >>> 16) & 255;
+    if (sf && !(y & 1) && !(x & 1)) SATROW[x >> 1] = sf(x / S, y / S);   // the per-pixel saturation function runs once per game unit
+    const ss = KEEP[i] ? 1 : sf ? SATROW[x >> 1] : s;
     if (ss < 1) { const l = (r * 77 + g * 150 + b * 29) >> 8; r = l + (r - l) * ss; g = l + (g - l) * ss; b = l + (b - l) * ss; }
     if (L) { const k = i * 3; r *= L[k]; g *= L[k + 1]; b *= L[k + 2]; }
     if (T) { r *= T[0]; g *= T[1]; b *= T[2]; }
@@ -289,21 +296,22 @@ function postWorld() {
     FB[i] = rgb(r, g, b);
   }
 }
-const ROW = new Uint32Array(W);
+const ROW = new Uint32Array(FW);
+
 function finalPass() {
   const gl2 = G.calm ? Math.min(G.glitch || 0, 0.12) : G.glitch || 0;
   if (gl2 > 0.01) {
     const tq = Math.floor(G.time * 30);
-    for (let y = 0; y < H; y++) {
-      if (hash(y >> 2, tq, 77) >= gl2 * 0.5) continue;
-      const sh = Math.round((hash(y >> 2, tq, 78) - 0.5) * gl2 * 40), split = hash(y, tq, 79) < gl2 * 0.6;
-      ROW.set(FB.subarray(y * W, y * W + W));
-      for (let x = 0; x < W; x++) { const sx = (x - sh + W * 2) % W; let c = ROW[sx]; if (split) { const c2 = ROW[(sx + 3) % W]; c = rgb(cR(c2), cG(c), cB(c)); } FB[y * W + x] = c; }
+    for (let Y = 0; Y < FH; Y++) {
+      const y = Y >> 1; if (hash(y >> 2, tq, 77) >= gl2 * 0.5) continue;
+      const sh = Math.round((hash(y >> 2, tq, 78) - 0.5) * gl2 * 40) * S, split = hash(y, tq, 79) < gl2 * 0.6;
+      ROW.set(FB.subarray(Y * FW, Y * FW + FW));
+      for (let x = 0; x < FW; x++) { const sx = (x - sh + FW * 2) % FW; let c = ROW[sx]; if (split) { const c2 = ROW[(sx + 6) % FW]; c = rgb(cR(c2), cG(c), cB(c)); } FB[Y * FW + x] = c; }
     }
   }
   if ((G.flash || 0) > 0.01) rectA(0, 0, W, H, WHITE, G.calm ? Math.min(G.flash, 0.15) : G.flash);
   const w = G.wipe || 0;
-  if (w > 0.001) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((BAY[(((y >> 1) & 3) << 2) | ((x >> 1) & 3)] + 0.5) / 16 < w) FB[y * W + x] = BLACK;
+  if (w > 0.001) for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) if ((BAY[(((y >> 2) & 3) << 2) | ((x >> 2) & 3)] + 0.5) / 16 < w) FB[y * FW + x] = BLACK;
 }
 function update(dt) {
   if (hit('calm')) { G.calm = !G.calm; FX.float(W / 2, 22, G.calm ? 'reduced motion: on' : 'reduced motion: off', C('#9be39a'), { life: 1.8, vy: -4 }); }

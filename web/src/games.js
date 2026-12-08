@@ -3,22 +3,24 @@
 // ============================================================
 const ARC = { left: C('#e05a8a'), down: C('#4f8fe0'), up: C('#5fc46a'), right: C('#f0a040') };
 const ARROW = (() => {
-  const rows = ['....#....', '....##...', '....###..', '########.', '#########', '########.', '....###..', '....##...', '....#....'];
-  const base = []; rows.forEach((r, y) => { for (let x = 0; x < 9; x++) if (r[x] === '#') base.push([x, y]); });
-  const map = { right: ([x, y]) => [x, y], left: ([x, y]) => [8 - x, y], down: ([x, y]) => [y, x], up: ([x, y]) => [y, 8 - x] };
+  const rows = ['....#....', '....##...', '....###..', '########.', '#########', '########.', '....###..', '....##...', '....#....'], N = 18;
+  const hi = epx((x, y) => y >= 0 && y < 9 && x >= 0 && x < 9 && rows[y][x] === '#', 9, 9);
+  const map = { right: (x, y) => [x, y], left: (x, y) => [N - 1 - x, y], down: (x, y) => [y, x], up: (x, y) => [y, N - 1 - x] };
   const out = {};
   for (const d in map) {
-    const pts = base.map(map[d]), set = new Set(pts.map(p => p[0] + ',' + p[1])), ol = [];
-    for (const [x, y] of pts) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + a) + ',' + (y + b); if (!set.has(k)) { set.add(k); ol.push([x + a, y + b]); } }
+    const pts = [], set = new Set(), ol = [];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (hi[y * N + x]) { const q = map[d](x, y); pts.push(q); set.add(q[0] + ',' + q[1]); }
+    let ring = pts;
+    for (let pass = 0; pass < 2; pass++) { const next = []; for (const [x, y] of ring) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (x + a) + ',' + (y + b); if (!set.has(k)) { set.add(k); next.push([x + a, y + b]); } } ol.push(...next); ring = next; }
     out[d] = { pts, ol };
   }
   return out;
 })();
 function drawArrow(d, x, y, col, ghost) {
-  const A = ARROW[d]; x = Math.round(x) - 4; y = Math.round(y) - 4;
-  for (const [i, j] of A.ol) pset(x + i, y + j, ghost ? shade(col, 0.5) : INK);
+  const A = ARROW[d], X = Math.round(x * S) - 9, Y = Math.round(y * S) - 9;
+  for (const [i, j] of A.ol) hset(X + i, Y + j, ghost ? shade(col, 0.5) : INK);
   if (ghost) return;
-  for (const [i, j] of A.pts) pset(x + i, y + j, j < 4 && d !== 'up' ? mix(col, WHITE, 0.25) : col);
+  for (const [i, j] of A.pts) hset(X + i, Y + j, j < 7 && d !== 'up' ? mix(col, WHITE, 0.28) : j > 13 ? shade(col, 0.86) : col);
 }
 
 function Slides(mode) {
@@ -119,7 +121,7 @@ function drawLaptop(M, CF) {
   }
 }
 function drawArcadeBg(M) {
-  for (let y = 0; y < H; y++) rect(0, y, W, 1, mix(C('#120a22'), C('#2a1240'), y / H));
+  vgrad(0, H, C('#120a22'), C('#2a1240'));
   const fl = (Math.floor(G.time * 7) % 23) !== 0;
   const neon = fl ? C('#ff5fa8') : C('#6a2a4a');
   for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) textC('KANTO BEATS', W / 2 + dx, 12 + dy, shade(neon, 0.45), { scale: 2 });
@@ -141,7 +143,7 @@ function Libre() {
   M.update = function (dt) {
     M.t += dt; M.cheer = Math.max(0, M.cheer - dt);
     let mv = 0; if (KEYS.left) mv--; if (KEYS.right) mv++;
-    M.tx = clamp(M.tx + mv * 150 * dt, 20, 232); if (mv) { M.at += dt; M.fr = Math.floor(M.at * 10) % 4; } else M.fr = 0;
+    M.tx = clamp(M.tx + mv * 150 * dt, 20, 232); if (mv) { M.at += dt; M.fr = (M.at * 10) % 4; } else M.fr = 0;
     M.spawn -= dt;
     if (M.spawn <= 0 && M.wallet >= 480) {
       M.wallet -= 480; M.spawn = rr(1.0, 1.35); SFX.pay();
@@ -189,7 +191,7 @@ function Remember() {
   const M = { full: true, t: 0, got: 0, need: 6, frags: [], px: 160, spawn: 0.4, waves: [], done: false, mi: 0, ti: 0, fr: 0, at: 0, fin: false, bg: null, chime: 0, lastWarm: 0 };
   M.update = function (dt) {
     M.t += dt; let mv = 0; if (KEYS.left) mv--; if (KEYS.right) mv++;
-    M.px = clamp(M.px + mv * 110 * dt, 12, 308); if (mv) { M.at += dt; M.fr = Math.floor(M.at * 9) % 4; } else M.fr = 0;
+    M.px = clamp(M.px + mv * 110 * dt, 12, 308); if (mv) { M.at += dt; M.fr = (M.at * 9) % 4; } else M.fr = 0;
     M.spawn -= dt;
     if (!M.fin && M.spawn <= 0) {
       M.spawn = rr(0.75, 1.05);
@@ -218,7 +220,7 @@ function Remember() {
     FB.set(M.bg);
     const k = M.got / M.need, mb = M.fin ? 0 : Math.max(0.06, 1 - k);
     rect(124, 4, 72, 104, C('#7a5236')); rect(126, 6, 68, 100, C('#6f4a30')); rect(128, 8, 64, 96, mix(C('#5d6c82'), C('#8fa3b8'), k));
-    clip(128, 8, 64, 96); drawScaled('nico', 139, 20, 3, mb, 'down', SH); for (let i = 0; i < 12; i++) pset(132 + i, 40 - i, C('#c9d8e6')); clip();
+    clip(128, 8, 64, 96); drawScaled('nico', 136, 20, 3, mb, 'down', SH); line(132, 40, 143, 29, C('#c9d8e6')); clip();
     drawShadow(M.px, 174); drawPerson('nico', M.px, 174, 'up', M.fr);
     const base = 0.06 + k * 0.5;
     POST.tint = [0.55 + k * 0.45, 0.58 + k * 0.42, 0.72 + k * 0.28];

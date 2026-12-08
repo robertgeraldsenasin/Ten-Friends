@@ -3,7 +3,7 @@
 ```mermaid
 flowchart LR
   subgraph Browser
-    G[Game loop<br/>320x180 framebuffer] -->|choice| A[api.js]
+    G[Game loop<br/>640x360 framebuffer] -->|choice| A[api.js]
     A -->|derived view| G
     X[X-ray overlay] --- A
   end

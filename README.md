@@ -77,7 +77,7 @@ All from `python bench/run.py`; the full tables are in [docs/RESULTS.md](docs/RE
 ```
 src/sige/engine/   schedule.py  gossip.py  state.py  lines.py  story.py  bridge.py  content.py  week.json
 src/sige/server/   app.py (Starlette)  store.py (SQLite event store)
-web/src/           the game: framebuffer, font, sprites, effects, mini games, api.js, xray.js, story.js
+web/src/           the game: 640x360 framebuffer, font, sprites, effects, mini games, api.js, xray.js, story.js
 tests/             unit + property tests, HTTP tests, tests/e2e/play.py (headless playthrough)
 bench/run.py       benchmarks, quality gate, writes docs/RESULTS.md
 docs/              ARCHITECTURE.md, adr/, RESULTS.md, STUDY_GUIDE.md (walkthrough + interview questions)
