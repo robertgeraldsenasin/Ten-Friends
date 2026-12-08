@@ -23,7 +23,7 @@ function objList() {
   const sc = G.scene; if (!sc || !sc.npcs) return '';
   const seen = {}, left = [];
   for (const n of sc.npcs) { if (!n.req || n.done) continue; if (n.grp) { if (seen[n.grp]) continue; seen[n.grp] = 1; left.push('the barkada'); } else left.push(nameOf(n.pid)); }
-  return left.length ? 'talk to: ' + left.join(', ') : '';
+  return left.join(', ');
 }
 
 // ---------- places ----------
@@ -122,8 +122,8 @@ function titleScene(skip) {
     },
     draw() {
       vgrad(0, H, C('#0f0c1a'), C('#2a2140'));
-      ellF(160, 134, 60, 8, (x, y, d) => { if (dith(x, y) < (1 - d) * 0.6) pset(x, y, C('#3a2f52')); });
-      const b = (Math.sin(s.t * 0.9) + 1) / 2 * 0.8; drawShadow(160, 132, 6); drawPerson('nico', 160, 132, 'down', 0, { blur: b, seed: 3 });
+      ellF(112, 142, 40, 7, (x, y, d) => { if (dith(x, y) < (1 - d) * 0.6) pset(x, y, C('#3a2f52')); });
+      const b = (Math.sin(s.t * 0.9) + 1) / 2 * 0.8; drawShadow(112, 140, 6); drawPerson('nico', 112, 140, 'down', 0, { blur: b, seed: 3 });
     },
     drawUI() {
       if (s.on) { for (const [line, sc, y] of [['TEN FRIENDS', 4, s.ty], ['BY FRIDAY', 3, s.ty + 32]]) { textC(line, W / 2 + 1, y + 2, C('#5a2a1a'), { scale: sc }); textC(line, W / 2, y, C('#ffd36b'), { scale: sc }); } }
@@ -131,11 +131,6 @@ function titleScene(skip) {
       const es = API.mode === 'server' ? ['engine: server', C('#9be39a')] : API.pyState === 'ready' ? ['engine: running in your browser', C('#9be39a')]
         : API.pyState === 'loading' ? ['loading engine' + '...'.slice(0, 1 + Math.floor(s.t * 2) % 3), C('#ffd36b')] : API.pyState === 'failed' ? ['engine failed to load: built-in rules', C('#ff8a7a')] : null;
       if (es) text(es[0], W - textW(es[0]) - 4, 3, es[1]);
-      if (s.t > 2.5) {
-        if (Math.floor(s.t * 2) % 2 === 0) textC(G.touch ? 'tap A to start' : 'press SPACE to start', W / 2, 146, C('#f2e9d8'));
-        textC(G.touch ? '' : 'F effects gallery · M mute · R reduce motion', W / 2, 158, C('#8c86a3'));
-        textC(G.touch ? 'pad to walk · A to talk' : 'arrows or WASD to walk · SPACE to talk', W / 2, 169, C('#6a6488'));
-      }
     },
   };
   return s;
@@ -144,8 +139,11 @@ async function title() {
   setScene(titleScene()); playMusic('title'); G.musDrop = 0; G.wipe = 1; await fadeIn(0.8);
   for (;;) {
     let pickd = null;
-    await until(() => { if (G.scene.t < 2.4) return false; if (hit('f')) pickd = 'f'; else if (hit('a')) pickd = 'a'; return !!pickd; });
-    if (pickd === 'a') break;
+    await until(() => G.scene.t >= 2.4);
+    openMenu(titleMenu(v => { pickd = v; }));
+    await until(() => { if (UI.menu && !UI.menu.parent && hit('f')) pickd = 'gallery'; return !!pickd; });
+    closeAllMenus();
+    if (pickd === 'start') break;
     await fadeOut(0.4); setScene(galleryScene()); await fadeIn(0.4);
     await until(() => hit('a') || hit('esc') || hit('f'));
     await fadeOut(0.4); setScene(titleScene(true)); await fadeIn(0.4);
@@ -684,7 +682,7 @@ function resetState() {
     glitch: 0, glitchMin: 0, srv: null, xray: false, statLine: '', flash: 0, shake: 0, vig: 0, counterText: null, sige: 0, honest: 0, roomSat: undefined, wave: null, lampOn: false, clear: false, streetSat: undefined, musDrop: undefined, dayLabel: '', path: null });
 }
 async function main() {
-  for (;;) {
+  for (;;) try {
     resetState();
     await title();
     await prologue();
@@ -697,7 +695,7 @@ async function main() {
     else { await goodNight(); await lugaw(joshGood); }
     await ending();
     await credits();
-  }
+  } catch (e) { if (e !== QUIT) throw e; closeAllMenus(); playMusic(null); }
 }
 let last = 0;
 function frame(now) {
@@ -723,6 +721,6 @@ document.querySelectorAll('[data-k]').forEach(b => {
 });
 cv.addEventListener('pointerdown', () => { cv.focus(); audioInit(); });
 G.f = {}; G.friends = []; G.blur = {};
-G.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+G.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; loadSettings();
 requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
 run(async () => { await apiInit(); await main(); });

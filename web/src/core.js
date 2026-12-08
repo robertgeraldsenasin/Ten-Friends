@@ -133,6 +133,7 @@ const GL = {
   '¥': '#...#/.#.#./..#../#####/..#../#####/..#..', 'Ō': '#####/...../.###./#...#/#...#/#...#/.###.', '♥': '...../.#.#./#####/#####/.###./..#..',
   '[': '##/#./#./#./#./#./##', ']': '##/.#/.#/.#/.#/.#/##', '·': './././#', '~': '...../...../.#..#/#.##.',
 };
+Object.assign(GL, { '↑': '..#../.###./#.#.#/..#../..#../..#../..#..', '↓': '..#../..#../..#../..#../#.#.#/.###./..#..', '←': '...../..#../.#.../#####/.#.../..#..', '→': '...../..#../...#./#####/...#./..#..' });
 const FONT = {};
 for (const k in GL) {
   const rows = GL[k].split('/'); const w = Math.max(...rows.map(r => r.length)); const px = [], hx = [];
@@ -179,11 +180,11 @@ function wrap(s, maxW) {
 const KEYS = {}, PRESS = {};
 const KMAP = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
-  Space: 'a', KeyE: 'a', KeyZ: 'a', Enter: 'a', KeyM: 'mute', KeyF: 'f', Escape: 'esc', KeyX: 'xray', KeyR: 'calm',
+  Space: 'a', KeyE: 'a', KeyZ: 'a', Enter: 'a', KeyM: 'mute', KeyF: 'f', Escape: 'esc', KeyP: 'esc', KeyX: 'xray', KeyR: 'calm',
 };
 function kdown(k) {
   if (!KEYS[k]) PRESS[k] = true; KEYS[k] = true; audioInit();
-  if (k === 'mute') { AU.muted = !AU.muted; if (AU.master) AU.master.gain.value = AU.muted ? 0 : AU.vol; }
+  if (k === 'mute') setMuted(!AU.muted);
 }
 function kup(k) { KEYS[k] = false; }
 addEventListener('keydown', e => { const k = KMAP[e.code]; if (!k) return; e.preventDefault(); if (e.repeat) return; kdown(k); });

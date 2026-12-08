@@ -5,13 +5,14 @@
 // ============================================================
 const API = { base: (document.querySelector('meta[name=sige-api]') || {}).content || '', mode: 'offline', py: null, pyState: 'none', online: false, runId: null, seq: 0, last: null, ms: 0, err: null, line: null, claude: false };
 async function apiFetch(path, body) {
-  const t0 = performance.now();
+  const t0 = performance.now(), gen = G.gen;
   const r = await fetch(API.base + path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (gen !== G.gen) throw QUIT;   // the player quit to the title while this was in flight
   API.ms = Math.round(performance.now() - t0);
   if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch (_) {} throw new Error(path + ' ' + r.status + ' ' + m); }
-  return r.json();
+  const out = await r.json(); if (gen !== G.gen) throw QUIT; return out;
 }
-function apiDown(e) { console.warn('engine offline, using built-in rules:', e); API.online = false; API.mode = 'offline'; API.err = String(e); }
+function apiDown(e) { if (e === QUIT) throw e; console.warn('engine offline, using built-in rules:', e); API.online = false; API.mode = 'offline'; API.err = String(e); }
 async function apiInit() {
   if (API.base || (/^https?:$/.test(location.protocol) && typeof ENGINE_SRC === 'undefined')) {  // the standalone build doesn't go looking for a server
     try { const h = await apiFetch('/api/healthz'); if (h.ok) { API.online = true; API.mode = 'server'; API.claude = !!h.claude; return true; } } catch (e) {}
@@ -64,9 +65,9 @@ const rec = (id, option) => apiPost('choice', { id, option });
 const recDay = day => apiPost('day', { day });
 async function apiLine(npc, at) {
   if (!API.online || !API.runId) return null;
-  try { const r = API.mode === 'browser' ? pyCall('line', { run_id: API.runId, npc, at }) : await apiFetch('/api/runs/' + API.runId + '/line?npc=' + npc + '&at=' + at); API.line = r; return r; } catch (e) { return null; }
+  try { const r = API.mode === 'browser' ? pyCall('line', { run_id: API.runId, npc, at }) : await apiFetch('/api/runs/' + API.runId + '/line?npc=' + npc + '&at=' + at); API.line = r; return r; } catch (e) { if (e === QUIT) throw e; return null; }
 }
-async function apiStats() { if (API.mode !== 'server') return null; try { return await apiFetch('/api/stats'); } catch (e) { return null; } }
+async function apiStats() { if (API.mode !== 'server') return null; try { return await apiFetch('/api/stats'); } catch (e) { if (e === QUIT) throw e; return null; } }
 // what the story should do, from the engine when it's there, otherwise from the built-in flags
 const stoodUp = () => (API.online && G.srv) ? G.srv.story.stood_up : !!G.f.ria;
 const joshHeard = () => (API.online && G.srv) ? G.srv.story.josh_heard : !!G.f.secret;
