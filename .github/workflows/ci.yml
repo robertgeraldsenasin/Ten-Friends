@@ -63,4 +63,30 @@ jobs:
       - run: docker build -t ten-friends .
       - run: |
           docker run -d -p 8000:8000 --name tfbf ten-friends
-          for i in $(seq 1 20); do curl -fs localhost:8000/healthz && exit 0; sleep 1; done; docker logs sige; exit 1
+          for i in $(seq 1 20); do curl -fs localhost:8000/healthz && exit 0; sleep 1; done; docker logs tfbf; exit 1
+
+  # the playable demo: the standalone page (engine in the browser through Pyodide) on GitHub Pages,
+  # published from main only, and only after the playthroughs and the image check pass
+  demo:
+    needs: [e2e, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: python web/build.py && mkdir -p _site && cp web/dist/standalone.html _site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: deploy
+        uses: actions/deploy-pages@v4

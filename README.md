@@ -4,6 +4,8 @@
 
 A short pixel game about a college kid who says yes to everyone, running on a backend that works out what all those yeses cost him.
 
+**Play it in your browser: [robertgeraldsenasin.github.io/Ten-Friends](https://robertgeraldsenasin.github.io/Ten-Friends/)** (about 20 minutes; arrows or WASD to walk, Space to talk, hold Space when it's hard to say, X for the X-ray). The Python engine runs in the page, so the first load takes a few seconds while the runtime downloads.
+
 Nico wants ten friends by Friday, so he agrees to everything: Bea's slides, a milk tea run for his new group, setting up for Festival Eve. Every time he says yes against himself, the person in front of him gets blurrier and the campus loses color. In this version none of that is scripted. Each choice goes to an engine that schedules Nico's whole week, and the blur is what falls out of the schedule: the minutes of his own life that no longer fit.
 
 ![X-ray mode](docs/img/xray.png)
@@ -83,7 +85,7 @@ docs/              ARCHITECTURE.md, adr/, RESULTS.md, STUDY_GUIDE.md (walkthroug
 
 ## CI/CD
 
-`.github/workflows/ci.yml` runs ruff, the formatter check and strict mypy, then pytest on Python 3.11 to 3.13. It also runs the benchmark quality gate (oracle agreement, full-week solve under 50 ms, validator precision and recall, API p95), builds the game, plays it end to end in headless Chromium against a live server and again as the standalone page, and smoke-tests the Docker image. `deploy.yml` pushes the image to GHCR on a version tag.
+`.github/workflows/ci.yml` runs ruff, the formatter check and strict mypy, then pytest on Python 3.11 to 3.13. It also runs the benchmark quality gate (oracle agreement, full-week solve under 50 ms, validator precision and recall, API p95), builds the game, plays it end to end in headless Chromium against a live server and again as the standalone page, and smoke-tests the Docker image. When all of that passes on `main`, the `demo` job publishes the standalone page to GitHub Pages. `deploy.yml` pushes the image to GHCR on a version tag.
 
 ## Known limits
 
