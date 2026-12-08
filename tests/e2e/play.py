@@ -2,7 +2,7 @@
 
 ROUTE: yes (say sige to everything), no (say what you mean), riaonly, secretonly.
 """
-import base64, io, sys, time, json
+import base64, io, re, sys, time, json
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
@@ -21,6 +21,7 @@ STATE = """()=>{const s=G.scene||{};const o=G.overlay;return {
  todo:(s.npcs||[]).filter(n=>n.req&&!n.done&&!n.hidden).map(n=>({id:n.pid||n.label,x:n.x,y:n.y,thing:!!n.thing})) }}"""
 
 def snap(page, name):
+    name = re.sub(r'[^\w.-]', '_', name)  # artifact uploads reject : " < > | * ? in file names
     data = page.evaluate("()=>document.getElementById('screen').toDataURL()")
     Image.open(io.BytesIO(base64.b64decode(data.split(',')[1]))).resize((960, 540), Image.NEAREST).save(f'{OUT}/{name}.png')
 
