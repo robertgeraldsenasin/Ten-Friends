@@ -10,7 +10,7 @@ Nico wants ten friends by Friday, so he agrees to everything: Bea's slides, a mi
 
 ![X-ray mode](docs/img/xray.png)
 
-Press **X** in the game to open the X-ray and see the engine at work: the week as the solver laid it out, the clash it found, the secret moving through his class, and the event log.
+Press **X** in the game to open the X-ray and see the engine at work, one page at a time: the week as the solver laid it out and the clash it found, the secret moving through his class, and the event log. Left and right change the page.
 
 ## What the engine does
 

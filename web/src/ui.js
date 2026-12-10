@@ -97,7 +97,7 @@ function confirmQuit() {
 function pauseMenu() {
   return { title: 'PAUSED', pause: true, items: () => [
     { icon: 'play', label: 'Resume', act: closeMenu },
-    { icon: 'eye', label: 'X-ray', act: () => { closeAllMenus(); G.xray = true; } },
+    { icon: 'eye', label: 'X-ray', act: () => { closeAllMenus(); openXray(); } },
     { icon: 'keys', label: 'How to play', act: () => openMenu(helpPanel()) },
     { icon: 'gear', label: 'Settings', act: () => openMenu(settingsMenu()) },
     { icon: 'door', label: 'Quit to title', act: () => openMenu(confirmQuit()) },
@@ -452,7 +452,7 @@ function finalPass() {
     }
   }
   if ((G.flash || 0) > 0.01) rectA(0, 0, W, H, WHITE, G.calm ? Math.min(G.flash, 0.15) : G.flash);
-  const w = G.wipe || 0;
+  const w = G.xray ? 0 : G.wipe || 0;   // the X-ray can open mid-wipe; it stays readable
   if (w > 0.001) for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) if ((BAY[(((y >> 2) & 3) << 2) | ((x >> 2) & 3)] + 0.5) / 16 < w) FB[y * FW + x] = BLACK;
 }
 function update(dt) {
@@ -460,8 +460,8 @@ function update(dt) {
   if (UI.menu) { updMenu(); if (menuPaused()) { musicTick(); return; } }
   else if (!G.xray && G.scene && G.scene.kind !== 'title' && G.scene.kind !== 'gallery' && (G.wipe || 0) < 0.9 && hit('esc')) { openMenu(pauseMenu()); musicTick(); return; }
   if (hit('calm')) { G.calm = !G.calm; saveSettings(); FX.float(W / 2, 22, G.calm ? 'reduced motion: on' : 'reduced motion: off', C('#9be39a'), { life: 1.8, vy: -4 }); }
-  if (hit('xray') && G.scene && G.scene.kind !== 'title') { G.xray = !G.xray; SFX.pop(); }
-  if (G.xray) { G.xt = (G.xt || 0) + dt; musicTick(); return; }
+  if (hit('xray') && G.scene && G.scene.kind !== 'title') { if (G.xray) G.xray = false; else openXray(); SFX.pop(); }
+  if (G.xray) { updXray(dt); musicTick(); return; }
   G.time += dt;
   if (G.scene && G.scene.update) G.scene.update(dt);
   if (G.overlay) G.overlay.update(dt);

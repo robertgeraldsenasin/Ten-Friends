@@ -50,7 +50,7 @@ Worst case is still exponential, and you should say so. Deciding feasibility for
 Continuous-time independent cascade:
 
 - Each tie has a chance the secret passes along it at all and a mean delay. For one week, sample every directed tie once: live or not, plus an exponential delay.
-- The time someone hears is the shortest path from the people Nico told: Dijkstra over live ties. The parent pointers give the path the X-ray draws ("Nico > Marco > Josh").
+- The time someone hears is the shortest path from the people Nico told: Dijkstra over live ties. The parent pointers give the tellings the X-ray plays back, one at a time, and the path to Josh it leaves lit.
 - Both random numbers are drawn for every tie even if it's dead, so the stream stays aligned and a seed always replays the same week.
 - Odds come from Monte Carlo: 2000 sampled weeks, error about ±1 point (bench table). Exact is possible on tiny graphs by enumerating every live/dead pattern (`exact_reach`); the story graph has 24 directed ties, so 16.7 million patterns, which is why the sampler exists. The tests check the sampler against the exact answer on a small graph.
 
